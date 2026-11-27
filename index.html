@@ -1,9 +1,133 @@
 <!DOCTYPE html>
 <html>
-    <head>
 
-    </head>
-    <body>
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Story Kernel — Scenario-Driven Mini-OS Simulator</title>
+    <link rel="stylesheet" href="style.css" />
+</head>
+
+<body>
+    <header class="topbar">
+        <h1 id="title" data-t="title">TalyerOS</h1>
+        <label>Algorithm <select id="algorithm"></select></label>
+        <label id="quantumWrap">Quantum <input id="quantum" type="number" min="1" value="2"></label>
+        <label>Speed <select id="speed">
+            <option value="2">0.25x</option>
+            <option value="4">0.50x</option>
+            <option value="6">0.75x</option>
+            <option value="8" selected>1.00x</option>
+            <option value="10">1.25x</option>
+            <option value="12">1.50x</option>
+            <option value="14">1.75x</option>
+            <option value="16">2.00x</option>
+        </select></label>
+        <button id="resetBtn">Reset</button>
+        <button id="compareBtn">Compare Algorithms</button>
+        <button id="viewBtn" title="Switch between OS view and Story View">Story View</button>
+    </header>
+
+    <div id="main">
+        <aside id="generator" class="card">
+            <div class="generatorHeader">
+                <button id="generatorHideShowBtn" title="Hide process generator">X</button>
+                <h3>Generate Processes</h3>
+            </div>
+            <div class="processInputTable">
+                <label>Number of Proceses <input id="amountOfProcesses" type="number" min="1" value="5"></label>
+                <label>Workload Preset
+                    <select id="workLoadSet">
+                        <option value="cpuonly" selected>CPU Only</option>
+                        <option value="cpu">CPU Heavy</option>
+                        <option value="balanced">Balanced</option>
+                        <option value="io">I/O Heavy</option>
+                    </select>
+                </label>
+                <label>Arrival Range <input id="arrivalRange" type="number" min="0" value="6"></label>
+                <label>Burst Time Range <input id="burstRange" type="number" min="0" value="10"></label>
+                <button id="generateBtn">Generate Processes</button>
+            </div>
+            <div id="processCustomization" class="scrollable"></div>
+        </aside>
         
-    </body>
+        <main id="center">
+            <section class="card">
+                <h3><span data-t="gantt">Gantt Chart</span><span id="timeLabel" class="timeLabel"></span></h3>
+                <div id="ganttChartWrap">
+                    <div id="ganttChartInner"><canvas id="ganttBlock"></canvas></div>
+                </div>
+            </section>
+            <div class="row">
+                <section class="card" style="flex:1">
+                    <h3 data-t="cpu">CPU</h3>
+                    <div id="cpuBlock" class="cpuBox"></div>
+                    <span id="mode" class="mode">IDLE</span>
+                </section>
+                <section class="card" style="flex:3">
+                    <h3 data-t="states">Process State Diagram</h3>
+                    <svg id="lifeCycle" viewBox="0 0 640 140"></svg>
+                </section>
+            </div>
+            <div class="queues">
+                <section class="card">
+                    <h3><span data-t="ready">Ready Queue</span> <small id="readyProcessesNumber"></small></h3>
+                    <div id="readyQueue" class="miniBlocks"></div>
+                </section>
+                <section class="card">
+                    <h3><span data-t="blocked">I/O (Blocked)</span> <small id="blockedProcessesNumber"></small></h3>
+                    <div id="blockedQueue" class="miniBlocks"></div>
+                </section>
+                <section class="card">
+                    <h3><span data-t="done">Completed </span> <small id="doneProcessesNumber"></small></h3>
+                    <div id="doneQueue" class="miniBlocks"></div>
+                </section>
+            </div>
+            <section class="card changeSize">
+                <h3 data-t="grid">Process Table</h3>
+                <div id="metrics" class="metrics"></div>
+                <div id="processTable" class="scrollable"></div>
+            </section>
+        </main>
+
+        <aside id="rightSide">
+            <section class="card" hidden>
+                <h3 data-="check">PCB / TCB</h3>
+                <div id="checkPCBTCB" class="description">Click a row in the Process table.</div>
+            </section>
+            <section class="card changeSize">
+                <h3><span data-t="log">Kernel Log</span></h3>
+                <div id="log" class="scrollable description"></div>
+            </section>
+            <section class="card">
+                <h3 data-t="explain">Explanation</h3>
+                <div id="explanation" class="description"></div>
+            </section>
+        </aside>
+
+        <footer id="controls">
+            <button id="startBtn" title="Jump to the very start (1)">⏮ Start</button>
+            <button id="prevBtn" title="Go one step backward (Left arrow)">◀ Prev</button>
+            <button id="playBtn" title="Play / Pause (Space)">▶ Play</button>
+            <button id="nextBtn" title="Go one step forward (Right arrow)">Next ▶</button>
+            <button id="finishBtn" title="Run to the very end (0)">End ⏭</button>
+        </footer>
+    </div>
+
+    <!-- comparison view -->
+    <section id="compare" hidden>
+        <div class="topbar"> <button id="backBtn">Back to Simulation</button></div>
+        <div id="comparisonGrid"></div>
+    </section>
+
+    <!-- js scripts -->
+    <script src="js/story.js"></script>
+    <script src="js/process.js"></script>
+    <script src="js/algorithms/fcfs.js"></script>
+    <script src="js/algorithms/sjf.js"></script>
+    <script src="js/algorithms/rr.js"></script>
+    <script src="js/algorithms/priority.js"></script>
+    <script src="js/kernel.js"></script>
+    <script src="js/ui.js"></script>
+</body>
 </html>

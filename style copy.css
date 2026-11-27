@@ -1,0 +1,480 @@
+/* Story Kernel styles. The page is exactly the window height, so nothing needs page scrolling. */
+:root {
+       --bg: #12151c;
+       --card: #1c212c;
+       --line: #2d3444;
+       --text: #e6e9f0;
+       --accent: #4f8cff;
+}
+
+body.story {
+       --bg: #1b1410;
+       --card: #271c15;
+       --line: #4a3426;
+       --accent: #ff9f2e;
+}
+
+/* garage colours */
+* {
+       box-sizing: border-box;
+}
+
+body {
+       margin: 0;
+       height: 100vh;
+       display: flex;
+       flex-direction: column;
+       overflow: hidden;
+       background: var(--bg);
+       color: var(--text);
+       font: 13px system-ui, sans-serif;
+}
+
+.bar {
+       flex: none;
+       display: flex;
+       flex-wrap: wrap;
+       align-items: center;
+       gap: 8px;
+       padding: 6px 10px;
+       background: var(--card);
+       border-bottom: 1px solid var(--line);
+}
+
+button,
+select,
+input {
+       font: inherit;
+       color: var(--text);
+       background: #0003;
+       border: 1px solid var(--line);
+       border-radius: 6px;
+       padding: 4px 8px;
+}
+
+button {
+       cursor: pointer;
+       background: var(--accent);
+       border: 0;
+       color: #fff;
+}
+
+button:hover {
+       filter: brightness(1.15);
+}
+
+input[type=number] {
+       width: 64px;
+}
+
+label {
+       display: flex;
+       align-items: center;
+       gap: 4px;
+}
+
+#app {
+       flex: 1;
+       min-height: 0;
+       display: grid;
+       grid-template-columns: auto 1fr 300px;
+       grid-template-rows: minmax(0, 1fr) auto;
+       gap: 8px;
+       padding: 8px;
+}
+
+#gen {
+       width: 300px;
+       display: flex;
+       flex-direction: column;
+       gap: 6px;
+       min-height: 0;
+}
+
+.genhead {
+       display: flex;
+       justify-content: space-between;
+       align-items: center;
+}
+
+.genhead h3 {
+       margin: 0;
+}
+
+#genBtn {
+       padding: 2px 9px;
+}
+
+#gen.collapsed {
+       width: 38px;
+       padding: 6px 4px;
+}
+
+/* arrow collapses the panel to a thin strip */
+#gen.collapsed .genhead {
+       justify-content: center;
+}
+
+#gen.collapsed .genhead h3,
+#gen.collapsed> :not(.genhead) {
+       display: none;
+}
+
+#center,
+#side {
+       display: flex;
+       flex-direction: column;
+       gap: 6px;
+       min-height: 0;
+       min-width: 0;
+}
+
+.row {
+       display: flex;
+       gap: 6px;
+}
+
+.queues {
+       display: flex;
+       gap: 6px;
+}
+
+.queues .card {
+       flex: 1;
+       min-width: 0;
+}
+
+.row .card {
+       display: flex;
+       flex-direction: column;
+       min-height: 0;
+}
+
+.card {
+       background: var(--card);
+       border: 1px solid var(--line);
+       border-radius: 8px;
+       padding: 6px 8px;
+       min-width: 0;
+}
+
+.card h3 {
+       margin: 0 0 4px;
+       font-size: 13px;
+       color: var(--accent);
+}
+
+.grow {
+       flex: 1;
+       min-height: 0;
+       display: flex;
+       flex-direction: column;
+}
+
+.scroll {
+       overflow: auto;
+       flex: 1;
+       min-height: 0;
+}
+
+/* only long lists scroll, inside their own box */
+.small {
+       font-size: 12px;
+       line-height: 1.4;
+}
+
+/* generator form: one row per field, everything fits inside the panel */
+.form {
+       display: flex;
+       flex-direction: column;
+       gap: 5px;
+}
+
+.form label {
+       justify-content: space-between;
+}
+
+.form input,
+.form select {
+       width: 150px;
+}
+
+#specs table {
+       width: 100%;
+       border-collapse: collapse;
+       table-layout: fixed;
+       font-size: 11px;
+}
+
+#specs th {
+       position: sticky;
+       top: 0;
+       background: var(--card);
+}
+
+#specs td,
+#specs th {
+       padding: 1px;
+}
+
+#specs input {
+       width: 100%;
+       padding: 1px 2px;
+       text-align: center;
+}
+
+.cpubox {
+       display: flex;
+       align-items: center;
+       gap: 8px;
+       min-height: 44px;
+       margin-bottom: 4px;
+}
+
+.big {
+       min-width: 56px;
+       padding: 8px;
+       text-align: center;
+       border-radius: 8px;
+       font-weight: 700;
+       background: #444;
+}
+
+.mode {
+       padding: 2px 8px;
+       border-radius: 10px;
+       font-size: 11px;
+       background: #444;
+}
+
+.mode.USER {
+       background: #2e9e5b;
+}
+
+.mode.KERNEL {
+       background: #c0392b;
+}
+
+/* 5-state diagram: plain until a state holds processes, then it lights up */
+#lc {
+       flex: none;
+       height: 118px;
+       width: 100%;
+       display: block;
+}
+
+.node {
+       fill: var(--bg);
+       stroke: var(--line);
+       stroke-width: 2;
+       transition: fill .2s;
+}
+
+.nm {
+       font-size: 11px;
+       fill: var(--text);
+       text-anchor: middle;
+}
+
+.ct {
+       font-size: 15px;
+       font-weight: 700;
+       fill: var(--text);
+       text-anchor: middle;
+}
+
+.arr {
+       fill: none;
+       stroke: #4b5366;
+       stroke-width: 2;
+       marker-end: url(#ah);
+}
+
+.arr.on {
+       stroke: var(--accent);
+       stroke-width: 3.5;
+       marker-end: url(#ahl);
+}
+
+.lbl {
+       font-size: 10px;
+       fill: #8b93a7;
+}
+
+.chips {
+       display: flex;
+       flex-wrap: wrap;
+       align-content: flex-start;
+       gap: 3px;
+       max-height: 46px;
+       min-height: 22px;
+       overflow: hidden;
+}
+
+.chip {
+       padding: 2px 6px;
+       border-radius: 10px;
+       font-size: 11px;
+       color: #fff;
+       height: 19px;
+}
+
+/* Gantt chart = time machine. The wide inner box makes the sideways scrollbar; the canvas stays glued to the visible part. */
+#ganttWrap {
+       overflow-x: auto;
+       overflow-y: hidden;
+}
+
+#ganttInner {
+       position: relative;
+       height: 66px;
+}
+
+#gantt {
+       position: sticky;
+       left: 0;
+       display: block;
+       height: 66px;
+       cursor: pointer;
+       touch-action: none;
+}
+
+.tml {
+       float: right;
+       color: var(--text);
+}
+
+.metrics {
+       display: flex;
+       flex-wrap: wrap;
+       gap: 14px;
+       margin-bottom: 4px;
+       font-size: 12px;
+}
+
+/* process table */
+.pt {
+       width: 100%;
+       border-collapse: collapse;
+       font-size: 11px;
+}
+
+.pt th {
+       position: sticky;
+       top: 0;
+       background: var(--card);
+       text-align: left;
+}
+
+.pt td,
+.pt th {
+       padding: 2px 3px;
+       white-space: nowrap;
+}
+
+.pt tbody tr {
+       cursor: pointer;
+}
+
+.pt tbody tr:hover {
+       background: #fff1;
+}
+
+.pt tr.sel {
+       outline: 1px solid var(--accent);
+}
+
+.pt tr.RUNNING {
+       background: #2e9e5b33;
+}
+
+.more {
+       font-size: 11px;
+       color: #8b93a7;
+       align-self: center;
+}
+
+.ll {
+       padding: 1px 3px;
+       border-radius: 4px;
+       cursor: pointer;
+}
+
+.ll:hover {
+       background: #fff1;
+}
+
+.ll.sel {
+       background: var(--accent);
+       color: #fff;
+}
+
+.ll.dispatch {
+       font-weight: 600;
+}
+
+#controls {
+       grid-column: 1 / -1;
+       display: flex;
+       justify-content: center;
+       gap: 8px;
+       padding: 6px;
+       background: var(--card);
+       border: 1px solid var(--line);
+       border-radius: 8px;
+}
+
+#controls button {
+       padding: 7px 18px;
+       font-size: 14px;
+}
+
+#playBtn {
+       min-width: 100px;
+}
+
+.dot {
+       display: inline-block;
+       width: 8px;
+       height: 8px;
+       border-radius: 50%;
+       margin-right: 4px;
+}
+
+#compare {
+       flex: 1;
+       min-height: 0;
+       display: flex;
+       flex-direction: column;
+}
+
+#compare[hidden],
+#app[hidden] {
+       display: none;
+}
+
+#cmpGrid {
+       flex: 1;
+       min-height: 0;
+       display: grid;
+       grid-template-columns: repeat(2, 1fr);
+       gap: 8px;
+       padding: 8px;
+       align-content: start;
+}
+
+#cmpGrid .card {
+       display: flex;
+       flex-direction: column;
+       gap: 6px;
+}
+
+#cmpGrid canvas {
+       height: 130px;
+       width: 100%;
+}
+
+.best {
+       color: #5ee08a;
+       font-weight: 700;
+}
