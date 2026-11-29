@@ -8,6 +8,7 @@ let timer = null, fin = null;
 let view = 'os', T = Views.os;
 let maxT = 0;            // furthest time reached (for the Time Machine slider)
 let selPid = null, whyEntry = null;   // whyEntry = the log line the user clicked
+let logSource = null, logCount = 0, logView = null, selectedLogRow = null;
 let hist = [];           // Gantt history up to the furthest time reached (so rewinding keeps the future visible)
 const CW = 26;           // width of ONE time unit in the Gantt chart (pixels)
 const color = pid => pid < 0 ? '#2b3140' : `hsl(${(pid * 47) % 360} 65% 45%)`;
@@ -124,9 +125,13 @@ $('viewBtn').onclick = () => {
   $('viewBtn').textContent = view === 'os' ? 'Story View' : 'OS View'; render();
 };
 $('log').onclick = e => {                                       // click a log line: see the reason behind it
-  const row = e.target.closest('[data-i]'); if (!row) return;
+  const row = e.target.closest('.ll[data-i]'); if (!row) return;
   const entry = sim.log[+row.dataset.i];
-  whyEntry = whyEntry === entry ? null : entry; render();       // click again to go back to "latest decision"
+  whyEntry = whyEntry === entry ? null : entry;
+  if (selectedLogRow) selectedLogRow.classList.remove('sel');
+  selectedLogRow = whyEntry ? row : null;
+  if (selectedLogRow) selectedLogRow.classList.add('sel');
+  render();                                                     // click again to go back to "latest decision"
 };
 $('processTable').onclick = e => { const tr = e.target.closest('tr[data-pid]'); if (tr) { selPid = +tr.dataset.pid; render(); } };
 // Time Machine: click or drag on the Gantt chart to jump to that time
@@ -241,25 +246,43 @@ function render(follow) {
 
   // Inspector: PCB + TCB of the selected process
   const p = s.procs.find(q => q.pid === selPid);
-  $('check').innerHTML = p ? `<b>${T.name(p.pid)}</b> · ${T[p.state]} · priority ${p.priority} · arrival ${p.arrival}<br>
+  $('checkPCB/TCB').innerHTML = p ? `<b>${T.name(p.pid)}</b> · ${T[p.state]} · priority ${p.priority} · arrival ${p.arrival}<br>
     Burst time ${p.totalCpu} (left ${p.remaining}) · ${p.ioCount} I/O burst(s) of ${p.ioCount ? p.totalIo / p.ioCount : 0}<br>
     Parent: ${p.parent ? T.name(p.parent) : 'none'} · PC register: ${p.totalCpu - p.remaining}<br>
     ${p.threads.map(th => `${T.thread} ${th.tid}: ${T[p.state]}, ${th.stack}`).join('<br>')}<br>
     <i>Shared: code, heap, open files</i>` : 'Click a row in the table.';
 
-  // Kernel log (newest first). Every line is clickable.
+  // Kernel log (newest first). Append only new events to avoid rebuilding a long history on every tick.
   const text = e => T.sys[e.type].replace('{n}', T.name(e.pid)).replace('{x}', e.x);
-  let lines = '';
-  for (let i = s.log.length - 1; i >= Math.max(0, s.log.length - 60); i--) {
-    const e = s.log[i];
-    lines += `<div class="ll ${e.type} ${e === whyEntry ? 'sel' : ''}" data-i="${i}">t${e.t}: ${text(e)}</div>`;
+  const logBox = $('log');
+  const rebuildLog = logSource !== s.log || logCount > s.log.length || logView !== view;
+  if (logSource !== s.log && whyEntry && !s.log.includes(whyEntry)) whyEntry = null;
+  if (rebuildLog) {
+    logBox.replaceChildren();
+    logCount = 0;
+    selectedLogRow = null;
   }
-  $('log').innerHTML = lines;
+  const firstNewIndex = rebuildLog ? 0 : logCount;
+  const newLines = document.createDocumentFragment();
+  for (let i = s.log.length - 1; i >= firstNewIndex; i--) {
+    const e = s.log[i];
+    const row = document.createElement('div');
+    row.className = `ll ${e.type}${e === whyEntry ? ' sel' : ''}`;
+    row.dataset.i = i;
+    row.textContent = `t${e.t}: ${text(e)}`;
+    if (e === whyEntry) selectedLogRow = row;
+    newLines.appendChild(row);
+  }
+  if (rebuildLog) logBox.appendChild(newLines);
+  else if (newLines.childNodes.length) logBox.insertBefore(newLines, logBox.firstChild);
+  logSource = s.log;
+  logCount = s.log.length;
+  logView = view;
 
   // "Why?" box: the reason for the clicked log line, or for the latest scheduling decision
   if (whyEntry) {
     const d = whyEntry.type === 'dispatch' ? s.decisions[whyEntry.d] : null;
-    $('explaination').innerHTML = `<b>t${whyEntry.t}: ${text(whyEntry)}</b><br>` + (d ? d.why(T) : T.explain[whyEntry.type]);
+    $('explanation').innerHTML = `<b>t${whyEntry.t}: ${text(whyEntry)}</b><br>` + (d ? d.why(T) : T.explanation[whyEntry.type]);
   } else {
     const d = s.decisions[s.decisions.length - 1];
     $('explanation').textContent = d ? `t=${d.t}: ${d.why(T)}` : 'Press Play, or click a line in the log.';

@@ -7,10 +7,10 @@
 }
 
 body.story {
-       --bg: #ffdbc5;
-       --card: #d2c8c2;
-       --line: #564e4a;
-       --accent: #ff6d2e;
+       --bg: #ffbf00;
+       --card: #f2cf7e;
+       --line: #ffe642;
+       --accent: #ff7900;
 }
 
 * {
