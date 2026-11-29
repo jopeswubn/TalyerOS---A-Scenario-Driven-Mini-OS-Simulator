@@ -1,368 +1,704 @@
-// ui.js - connects the simulation (kernel.js) to the screen.
-// Sections: setup, generator, controls, drawing, compare.
+// connects the simulation to the screen.
 
-const $ = id => document.getElementById(id);
-let specs = [];          // editable process recipes
-let sim = null;          // the running Simulator
-let timer = null, fin = null;
-let view = 'os', T = Views.os;
-let maxT = 0;            // furthest time reached (for the Time Machine slider)
-let selPid = null, whyEntry = null;   // whyEntry = the log line the user clicked
-let logSource = null, logCount = 0, logView = null, selectedLogRow = null;
-let hist = [];           // Gantt history up to the furthest time reached (so rewinding keeps the future visible)
-const CW = 26;           // width of ONE time unit in the Gantt chart (pixels)
-const color = pid => pid < 0 ? '#2b3140' : `hsl(${(pid * 47) % 360} 65% 45%)`;
-const SC = { NEW: '#6b7280', READY: '#b8901a', RUNNING: '#2e9e5b', WAITING: '#3a7bd5', TERMINATED: '#f0473a' };
-const fmt = n => n.toFixed(1);
+const getElement = elementId => document.getElementById(elementId);
+let processSpecifications = []; //process specification 
+let simulator = null;
+let playbackTimer = null;
+let completionChunkTimer = null;
+let currentView = 'os';
+let translations = VIEW_TRANSLATIONS.os;
+let furthestSimulationTime = 0;   //fursthest time reached for time slider (gantt chart)
+let selectedProcessId = null;
+let selectedLogEntry = null;      //the clicked log line 
+let processCardIsOpen = false;    //click, opens pcb/tcb
+let layoutMode = 'simple';        //simple = scrolling page, full = one-screen dashboard
+let renderedLogSource = null;
+let renderedLogEntryCount = 0;
+let renderedLogView = null;
+let selectedLogElement = null;
+let ganttHistory = [];
+const TIME_UNIT_WIDTH = 26; //width of one time unit in the gantt chart
+const getProcessColor = processId => processId < 0 ? '#2b3140' : `hsl(${(processId * 47) % 360} 65% 45%)`;
+const PROCESS_STATE_COLORS = { NEW: '#6b7280', READY: '#b8901a', RUNNING: '#2e9e5b', WAITING: '#3a7bd5', TERMINATED: '#f0473a' };
+const formatDecimal = value => value.toFixed(1);
+const getTranslation = translationKey =>
+  translations[translationKey] !== undefined ? translations[translationKey] : translations.controls[translationKey];
 
-// ---------- setup: fill the algorithm dropdown ----------
-for (const k in Algorithms) $('algorithm').add(new Option(Algorithms[k].label, k));
+// fills the algorithm dropdown options
+for (const algorithmKey in SCHEDULING_ALGORITHMS) {
+  const option = new Option(VIEW_TRANSLATIONS.os.algorithmOptions[algorithmKey], algorithmKey);
+  option.title = VIEW_TRANSLATIONS.os.algorithmNames[algorithmKey];
+  getElement('algorithm').add(option);
+}
 
-// ---------- 5-state diagram (drawn once, then only recoloured) ----------
-const NODES = {
+// 5-state diagram
+const LIFECYCLE_NODE_COORDINATES = {
   NEW: [5, 42, 110, 36], READY: [165, 42, 110, 36], RUNNING: [365, 42, 110, 36],
   TERMINATED: [525, 42, 110, 36], WAITING: [265, 100, 110, 36]
 };
-// arrow key = the system call that makes a process travel along it: [path, label x, label y, anchor]
-const ARROWS = {
+// arrow key
+const LIFECYCLE_TRANSITIONS = {
   create_process: ['M115,60H165', 140, 52, 'middle'], dispatch: ['M275,60H365', 320, 52, 'middle'],
   yield: ['M420,42C420,4 220,4 220,42', 320, 30, 'middle'], terminate: ['M475,60H525', 500, 52, 'middle'],
   io_request: ['M420,78Q420,118 375,118', 432, 104, 'start'], io_done: ['M265,118Q220,118 220,78', 212, 104, 'end']
 };
-function buildLifecycle() {
-  const mk = (id, fill) => `<marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" style="fill:${fill}"/></marker>`;
-  $('lifeCycle').innerHTML = `<defs>${mk('ah', '#4b5366')}${mk('ahl', 'var(--accent)')}</defs>` +
-    Object.entries(ARROWS).map(([k, [d, x, y, an]]) =>
-      `<path id="ar-${k}" class="arr" d="${d}"/><text id="al-${k}" class="lbl" x="${x}" y="${y}" text-anchor="${an}"></text>`).join('') +
-    STATES.map(s => {
-      const [x, y, w, h] = NODES[s];
-      return `<rect id="nd-${s}" class="node" x="${x}" y="${y}" width="${w}" height="${h}" rx="8"/>
-        <text id="nn-${s}" class="nm" x="${x + w / 2}" y="${y + 14}"></text><text id="nc-${s}" class="ct" x="${x + w / 2}" y="${y + h - 6}"></text>`;
+function buildProcessStateDiagram() {
+  const createArrowMarker = (markerId, fillColor) =>
+    `<marker id="${markerId}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" style="fill:${fillColor}"/></marker>`;
+  getElement('lifecycleDiagram').innerHTML =
+    `<defs>${createArrowMarker('lifecycle-arrow-marker', '#4b5366')}${createArrowMarker('lifecycle-active-arrow-marker', 'var(--accent)')}</defs>` +
+    Object.entries(LIFECYCLE_TRANSITIONS).map(([transitionName, [pathData, labelX, labelY, textAnchor]]) =>
+      `<path id="lifecycle-arrow-${transitionName}" class="lifecycleArrow" d="${pathData}"/><text id="lifecycle-label-${transitionName}" class="lifecycleLabel" x="${labelX}" y="${labelY}" text-anchor="${textAnchor}"></text>`).join('') +
+    PROCESS_STATES.map(processState => {
+      const [x, y, width, height] = LIFECYCLE_NODE_COORDINATES[processState];
+      return `<rect id="lifecycle-node-${processState}" class="lifecycleNode" x="${x}" y="${y}" width="${width}" height="${height}" rx="8"/>
+        <text id="lifecycle-name-${processState}" class="lifecycleName" x="${x + width / 2}" y="${y + 14}"></text><text id="lifecycle-count-${processState}" class="lifecycleCount" x="${x + width / 2}" y="${y + height - 6}"></text>`;
     }).join('');
 }
-buildLifecycle();
+buildProcessStateDiagram();
 
-// ---------- generator ----------
-// The workload decides WHAT SHARE of processes have I/O bursts (and how many each gets):
-//   CPU heavy → few (10%) · Balanced → half · I/O heavy → most (90%) · CPU only → none
-function generate() {
-  const n = Math.max(1, +$('amountOfProcesses').value || 1), kind = $('workLoadSet').value, arrivalRange = Math.max(0, +$('arrivalRange').value || 0);
-  const share = { cpu: 0.1, balanced: 0.5, io: 0.9, cpuonly: 0 }[kind];
-  const range = { cpu: [1, 2], balanced: [1, 3], io: [2, 5], cpuonly: [0, 0] }[kind];
-  const order = [...Array(n).keys()].sort(() => Math.random() - 0.5);       // shuffle: random processes get I/O
-  const withIo = new Set(order.slice(0, Math.round(n * share)));
-  specs = [];
-  for (let i = 0; i < n; i++) specs.push(makeSpec(i + 1, withIo.has(i) ? rnd(...range) : 0, arrivalRange));
-  renderSpecs(); rebuild();
+// ===== process generator =====
+// the workload decides what share of processes have i/o bursts and how many each gets
+// cpu heavy = 10%
+// balanced = 50%
+// i/o heavy = 90%
+// cpu only  = 0
+function generateProcesses() {
+  const processCount = Math.max(1, +getElement('amountOfProcesses').value || 1);
+  const workloadType = getElement('workLoadSet').value;
+  // min/max ranges: swaps if the input is wrong
+  const readAndNormalizeRange = (minimumInputId, maximumInputId, lowerBound) => {
+    let minimum = Math.max(lowerBound, Math.floor(+getElement(minimumInputId).value) || lowerBound);
+    let maximum = Math.max(lowerBound, Math.floor(+getElement(maximumInputId).value) || lowerBound);
+    if (minimum > maximum) [minimum, maximum] = [maximum, minimum];
+    getElement(minimumInputId).value = minimum;
+    getElement(maximumInputId).value = maximum;
+    return [minimum, maximum];
+  };
+  const [minimumArrival, maximumArrival] = readAndNormalizeRange('arrivalMin', 'arrivalMax', 0);
+  const [minimumBurst, maximumBurst] = readAndNormalizeRange('burstMin', 'burstMax', 1);
+  const ioShareByWorkload = { cpu: 0.1, balanced: 0.5, io: 0.9, cpuonly: 0 };
+  const ioBurstRangeByWorkload = { cpu: [1, 2], balanced: [1, 3], io: [2, 5], cpuonly: [0, 0] };
+  const randomizedProcessOrder = [...Array(processCount).keys()].sort(() => Math.random() - 0.5); //random processes get i/o
+  const processesWithIo = new Set(
+    randomizedProcessOrder.slice(0, Math.round(processCount * ioShareByWorkload[workloadType]))
+  );
+  processSpecifications = [];
+  for (let processIndex = 0; processIndex < processCount; processIndex++) {
+    const ioBurstCount = processesWithIo.has(processIndex)
+      ? randomInteger(...ioBurstRangeByWorkload[workloadType])
+      : 0;
+    processSpecifications.push(createProcessSpecification(
+      processIndex + 1,
+      ioBurstCount,
+      minimumArrival,
+      maximumArrival,
+      minimumBurst,
+      maximumBurst
+    ));
+  }
+  renderProcessSpecifications(); rebuildSimulation();
 }
 
-function renderSpecs() {
-  const f = (i, k, min) => `<td><input type="number" min="${min}" value="${specs[i][k]}" data-i="${i}" data-f="${k}"></td>`;
-  $('processCustomization').innerHTML = '<table><tr><th style="width:26px">PID</th><th>Arrival</th><th>Burst</th><th>Priority</th><th>I/O #</th><th>I/O len.</th></tr>' +
-    specs.map((s, i) => `<tr><td>${s.pid}</td>${f(i, 'arrival', 0)}${f(i, 'cpu', 1)}${f(i, 'priority', 1)}${f(i, 'io', 0)}${f(i, 'ioLen', 1)}</tr>`).join('') + '</table>';
+function renderProcessSpecifications() {
+  const createNumberInputCell = (processIndex, fieldName, minimumValue) =>
+    `<td><input type="number" min="${minimumValue}" value="${processSpecifications[processIndex][fieldName]}" data-index="${processIndex}" data-field="${fieldName}"></td>`;
+  const headers = translations.specHeaders;
+  getElement('processCustomization').innerHTML =
+    `<table><tr><th style="width:26px">${headers.pid}</th><th>${headers.arrival}</th><th>${headers.cpu}</th><th>${headers.priority}</th><th title="${headers.ioTitle}">${headers.ioBurstCount}</th><th title="${headers.ioDurationTitle}">${headers.ioDuration}</th></tr>` +
+    processSpecifications.map((specification, processIndex) =>
+      `<tr><td>${specification.pid}</td>${createNumberInputCell(processIndex, 'arrival', 0)}${createNumberInputCell(processIndex, 'cpu', 1)}${createNumberInputCell(processIndex, 'priority', 1)}${createNumberInputCell(processIndex, 'ioBurstCount', 0)}${createNumberInputCell(processIndex, 'ioDuration', 1)}</tr>`
+    ).join('') + '</table>';
 }
 
-// When the user edits a value, update the recipe and restart the simulation
-$('processCustomization').addEventListener('change', e => {
-  const i = e.target.dataset.i, f = e.target.dataset.f;
-  if (i === undefined) return;
-  const min = { arrival: 0, io: 0 }[f] ?? 1, s = specs[i];
-  s[f] = Math.max(min, Math.floor(+e.target.value) || min);
-  if (s.io > s.cpu - 1) { s.io = s.cpu - 1; renderSpecs(); }      // I/O bursts need CPU time between them
-  rebuild();
+// when the user edits a value, this update the process table and restart the simulation
+getElement('processCustomization').addEventListener('change', inputEvent => {
+  const editedInput = inputEvent.target;
+  const processIndex = editedInput.dataset.index;
+  const fieldName = editedInput.dataset.field;
+  if (processIndex === undefined) return;
+  const minimumValue = { arrival: 0, ioBurstCount: 0 }[fieldName] ?? 1;
+  const specification = processSpecifications[processIndex];
+  specification[fieldName] = Math.max(minimumValue, Math.floor(+editedInput.value) || minimumValue);
+  if (specification.ioBurstCount > specification.cpu - 1) {
+    specification.ioBurstCount = specification.cpu - 1;
+    renderProcessSpecifications();
+  }
+  rebuildSimulation();
 });
 
-// ---------- controls ----------
-function rebuild() {
-  pause();
-  sim = new Simulator(specs, Algorithms[$('algorithm').value], Math.max(1, +$('quantum').value || 1));
-  maxT = 0; hist = []; selPid = null; whyEntry = null;
-  $('quantumWrap').style.display = sim.algo.usesQuantum ? '' : 'none';
-  render();
+// ==== controls =====
+function rebuildSimulation() {
+  pausePlayback();
+  simulator = new SchedulingSimulator(processSpecifications, SCHEDULING_ALGORITHMS[getElement('algorithm').value], Math.max(1, +getElement('quantum').value || 1));
+  furthestSimulationTime = 0; ganttHistory = []; selectedProcessId = null; processCardIsOpen = false; selectedLogEntry = null;
+  renderSimulation();
 }
-// The play button always shows what a click will do: ▶ Play when stopped, ⏸ Pause when running
-function pause() { clearInterval(timer); clearTimeout(fin); timer = fin = null; $('playBtn').textContent = '▶ Play'; }
-function step() {
-  if (sim.done) return pause();
-  sim.tick(); render(true);
-  if (sim.done) pause();
+// play button always shows what a click will do
+function pausePlayback() { clearInterval(playbackTimer); clearTimeout(completionChunkTimer); playbackTimer = completionChunkTimer = null; getElement('playBtn').textContent = `▶ Play`; }
+function advanceOneStep() {
+  if (simulator.isComplete) return pausePlayback();
+  simulator.advanceOneTimeUnit(); renderSimulation(true);
+  if (simulator.isComplete) pausePlayback();
 }
-function start() {
-  if (timer || sim.done) return;
-  timer = setInterval(step, Math.max(20, 1000 / +$('speed').value));
-  $('playBtn').textContent = '⏸ Pause';
+
+function startPlayback() {
+  if (playbackTimer || simulator.isComplete) return;
+  playbackTimer = setInterval(advanceOneStep, Math.max(20, 1000 / +getElement('speed').value));
+  getElement('playBtn').textContent = `⏸ Pause`;
 }
-// Finish runs in small chunks so the page never freezes, even with thousands of processes
-function finish() {
-  pause(); $('playBtn').textContent = '⏸ Pause';
-  (function chunk() {
-    for (let i = 0; i < 300 && !sim.done; i++) sim.tick();
-    render(true);
-    if (!sim.done) fin = setTimeout(chunk, 0); else pause();
+
+function runToCompletion() {
+  pausePlayback(); getElement('playBtn').textContent = `⏸ Pause`;
+  (function runChunk() {
+    for (let timeUnit = 0; timeUnit < 300 && !simulator.isComplete; timeUnit++) {
+      simulator.advanceOneTimeUnit();
+    }
+    renderSimulation(true);
+    if (!simulator.isComplete) completionChunkTimer = setTimeout(runChunk, 0);
+    else pausePlayback();
   })();
 }
 
-$('generateBtn').onclick = generate;
-$('algorithm').onchange = $('quantum').onchange = rebuild;
-$('resetBtn').onclick = rebuild;
-$('playBtn').onclick = () => {                                  // one button: Play ⇄ Pause
-  if (timer || fin) return pause();
-  if (sim.done) { sim.goTo(0); render(true); }                  // finished? play again from the start
-  start();
+getElement('generateBtn').onclick = generateProcesses;
+getElement('algorithm').onchange = getElement('quantum').onchange = rebuildSimulation;
+getElement('resetBtn').onclick = rebuildSimulation;
+getElement('playBtn').onclick = () => {                                  // play / pause
+  if (playbackTimer || completionChunkTimer) return pausePlayback();
+  if (simulator.isComplete) { simulator.rewindToTime(0); renderSimulation(true); }   //starts again the simulation
+  startPlayback();
 };
-$('startBtn').onclick = () => { pause(); sim.goTo(0); render(true); };                        // very start
-$('prevBtn').onclick = () => { pause(); sim.goTo(Math.max(0, sim.time - 1)); render(true); };  // one step back
-$('nextBtn').onclick = () => { pause(); step(); };                                              // one step forward
-$('finishBtn').onclick = finish;
-$('speed').oninput = () => { if (timer) { pause(); start(); } };
-$('generatorHideShowBtn').onclick = () => {                                  // ◀ hides the generator, ▶ shows it again
-  const c = $('generator').classList.toggle('collapsed');
-  $('generatorHideShowBtn').textContent = c ? '▶' : '◀'; $('generatorHideShowBtn').title = c ? 'Show generator' : 'Hide generator'; render();
+getElement('startBtn').onclick = () => { pausePlayback(); simulator.rewindToTime(0); renderSimulation(true); };
+getElement('prevBtn').onclick = () => {
+  pausePlayback();
+  simulator.rewindToTime(Math.max(0, simulator.currentTime - 1));
+  renderSimulation(true);
 };
-$('viewBtn').onclick = () => {
-  view = view === 'os' ? 'story' : 'os';
-  document.body.classList.toggle('story', view === 'story');
-  $('viewBtn').textContent = view === 'os' ? 'Story View' : 'OS View'; render();
+getElement('nextBtn').onclick = () => { pausePlayback(); advanceOneStep(); };
+getElement('finishBtn').onclick = runToCompletion;
+getElement('speed').oninput = () => { if (playbackTimer) { pausePlayback(); startPlayback(); } };
+getElement('generatorHideShowBtn').onclick = () => {                      //  hides / shows the generator
+  const generatorIsCollapsed = getElement('generator').classList.toggle('collapsed');
+  getElement('main').classList.toggle('generator-hidden', generatorIsCollapsed);
+  renderSimulation();
 };
-$('log').onclick = e => {                                       // click a log line: see the reason behind it
-  const row = e.target.closest('.ll[data-i]'); if (!row) return;
-  const entry = sim.log[+row.dataset.i];
-  whyEntry = whyEntry === entry ? null : entry;
-  if (selectedLogRow) selectedLogRow.classList.remove('sel');
-  selectedLogRow = whyEntry ? row : null;
-  if (selectedLogRow) selectedLogRow.classList.add('sel');
-  render();                                                     // click again to go back to "latest decision"
+getElement('layoutBtn').onclick = () => {                                      // full view to simple view, vice versa
+  layoutMode = layoutMode === 'full' ? 'simple' : 'full';
+  document.body.classList.toggle('simple', layoutMode === 'simple');
+  renderSimulation();
 };
-$('processTable').onclick = e => { const tr = e.target.closest('tr[data-pid]'); if (tr) { selPid = +tr.dataset.pid; render(); } };
-// Time Machine: click or drag on the Gantt chart to jump to that time
-let scrubbing = false;
-function jump(e) {
-  const t = Math.min(maxT, Math.max(0, Math.floor((e.offsetX + $('ganttChartWrap').scrollLeft) / CW)));
-  if (t !== sim.time) { pause(); sim.goTo(t); render(); }
-}
-$('ganttBlock').onpointerdown = e => { scrubbing = true; e.target.setPointerCapture(e.pointerId); jump(e); };
-$('ganttBlock').onpointermove = e => { if (scrubbing) jump(e); };
-$('ganttBlock').onpointerup = $('ganttBlock').onpointercancel = () => scrubbing = false;
-$('ganttChartWrap').onscroll = () => sim && drawTimeline();
-
-// ---------- drawing ----------
-// Gantt chart: consecutive time units of the same process are merged into ONE block with ONE label.
-function drawGantt(cv, g, a, b, cw) {
-  const w = cv.width = cv.clientWidth, h = cv.height = cv.clientHeight, c = cv.getContext('2d'), bh = h - 14;
-  cw = cw || w / Math.max(1, b - a);
-  c.font = '11px sans-serif'; c.textAlign = 'center';
-  for (let i = a, j; i < b && i < g.length; i = j + 1) {
-    for (j = i; j + 1 < b && j + 1 < g.length && g[j + 1] === g[i]; j++);     // j = last tick of this run
-    const x = (i - a) * cw, bw = (j - i + 1) * cw;
-    c.fillStyle = color(g[i]); c.fillRect(x, 0, Math.max(1, bw - 1), bh);
-    if (g[i] >= 0 && bw >= 16) { c.fillStyle = '#fff'; c.fillText(g[i], x + bw / 2, bh / 2 + 4); }
-  }
-  c.fillStyle = '#999'; c.textAlign = 'left';                                  // time axis
-  const every = Math.ceil(30 / cw);
-  for (let i = a; i < b; i++) if (i % every === 0) c.fillText(i, (i - a) * cw + 1, h - 2);
-  return cw;
-}
-
-// Live Gantt chart: ONE column per time unit (axis interval = 1), consecutive time units of the
-// same process merged into one block with one label. Only the visible part is drawn, so the
-// chart can be thousands of time units long. Dimmed part = the future (after the current time).
-function drawTimeline() {
-  const wrap = $('ganttChartWrap'), cv = $('ganttBlock'), g = hist, cur = sim.time;
-  const w = cv.width = wrap.clientWidth, h = cv.height = cv.clientHeight, c = cv.getContext('2d');
-  cv.style.width = w + 'px';
-  const sl = wrap.scrollLeft, bh = h - 16, last = Math.min(g.length, Math.ceil((sl + w) / CW) + 1);
-  let i = Math.floor(sl / CW);
-  while (i > 0 && g[i - 1] === g[i]) i--;                       // start at the beginning of a block
-  c.font = '11px sans-serif'; c.textAlign = 'center';
-  while (i < last) {
-    let j = i; while (j + 1 < g.length && g[j + 1] === g[i]) j++;
-    const x = i * CW - sl, bw = (j - i + 1) * CW;
-    c.fillStyle = color(g[i]); c.fillRect(x, 0, Math.max(1, bw - 1), bh);
-    const a = Math.max(x, 0), b = Math.min(x + bw, w);          // one label, centred on the visible part
-    if (b - a >= 16) { c.fillStyle = g[i] >= 0 ? '#fff' : '#8b93a7'; c.fillText(g[i] >= 0 ? g[i] : 'idle', (a + b) / 2, bh / 2 + 4); }
-    i = j + 1;
-  }
-  if (cur < g.length) { c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(Math.max(0, cur * CW - sl), 0, w, bh); }   // future
-  c.fillStyle = '#fff'; c.fillRect(cur * CW - sl - 1, 0, 2, bh + 4);                                         // "now" marker
-  c.font = '10px sans-serif'; c.textAlign = 'left';
-  for (let k = Math.floor(sl / CW); k <= Math.ceil((sl + w) / CW); k++) {                                    // time axis, every 1
-    c.fillStyle = k === cur ? '#fff' : '#8b93a7'; c.fillRect(k * CW - sl, bh, 1, 3); c.fillText(k, k * CW - sl + 2, h - 3);
+getElement('themeBtn').onclick = () => {
+  const isDarkTheme = document.body.classList.toggle('dark');
+  getElement('themeIcon').src = isDarkTheme ? 'images/lightModeIcon.png' : 'images/darkModeIcon.png';
+  getElement('themeBtn').title = isDarkTheme ? 'Light theme' : 'Dark theme';
+  getElement('themeBtn').setAttribute('aria-label', getElement('themeBtn').title);
+};
+getElement('pcbCloseBtn').onclick = () => { processCardIsOpen = false; renderSimulation(); };
+getElement('explanationCloseBtn').onclick = () => {                            // close the explanation
+  if (selectedLogElement) selectedLogElement.classList.remove('selected');
+  selectedLogElement = null; selectedLogEntry = null; renderSimulation();
+};
+getElement('viewBtn').onclick = () => {
+  currentView = currentView === 'os' ? 'story' : 'os';
+  document.body.classList.toggle('story', currentView === 'story');
+  renderSimulation();
+};
+getElement('log').onclick = event => {                                  //scheduling decision explainer
+  const row = event.target.closest('.kernelLogEntry[data-index]');
+  if (!row) return;
+  const clickedLogEntry = simulator.kernelLog[+row.dataset.index];
+  selectedLogEntry = selectedLogEntry === clickedLogEntry ? null : clickedLogEntry;
+  if (selectedLogElement) selectedLogElement.classList.remove('selected');
+  selectedLogElement = selectedLogEntry ? row : null;
+  if (selectedLogElement) selectedLogElement.classList.add('selected');
+  renderSimulation();
+};
+getElement('processTable').onclick = event => {
+  const processRow = event.target.closest('tr[data-process-id]');
+  if (!processRow) return;
+  selectedProcessId = +processRow.dataset.processId;
+  processCardIsOpen = true;
+  renderSimulation();
+};
+// clicking or dragging the cantt chart rewinds the simulation to the chosen time.
+let isScrubbing = false;
+function seekToSimulationTime(pointerEvent) {
+  const targetTime = Math.min(
+    furthestSimulationTime,
+    Math.max(0, Math.floor((pointerEvent.offsetX + getElement('ganttChartWrap').scrollLeft) / TIME_UNIT_WIDTH))
+  );
+  if (targetTime !== simulator.currentTime) {
+    pausePlayback();
+    simulator.rewindToTime(targetTime);
+    renderSimulation();
   }
 }
+getElement('ganttBlock').onpointerdown = pointerEvent => {
+  isScrubbing = true;
+  pointerEvent.target.setPointerCapture(pointerEvent.pointerId);
+  seekToSimulationTime(pointerEvent);
+};
+getElement('ganttBlock').onpointermove = pointerEvent => {
+  if (isScrubbing) seekToSimulationTime(pointerEvent);
+};
+getElement('ganttBlock').onpointerup = getElement('ganttBlock').onpointercancel = () => isScrubbing = false;
+getElement('ganttChartWrap').onscroll = () => simulator && drawLiveGanttTimeline();
 
-function render(follow) {
-  T = Views[view]; const s = sim, r = s.running, st = s.stats();
-  if (s.time >= maxT) { maxT = s.time; hist = s.gantt; }          // remember the furthest point for the Time Machine
-  document.querySelectorAll('[data-t]').forEach(el => el.textContent = T[el.dataset.t]);
 
-  // Active CPU + mode indicator
-  $('cpuBlock').innerHTML = r
-    ? `<div class="big" style="background:${color(r.pid)}">${T.name(r.pid)}</div><div>${T.burst} left: <b>${r.burstLeft}</b>${s.algo.usesQuantum ? `<br>${T.shift} left: <b>${s.qLeft}</b>` : ''}</div>`
-    : `<div class="big">IDLE</div><div>no process running</div>`;
-  $('mode').textContent = T[s.mode]; $('mode').className = 'mode ' + s.mode;
+// one labeled block for each consecutive process
+function drawGanttChart(canvas, ganttData, startTime, endTime, timeUnitWidth) {
+  const width = canvas.width = canvas.clientWidth;
+  const height = canvas.height = canvas.clientHeight;
+  const context = canvas.getContext('2d');
+  const barHeight = height - 14;
+  const unitWidth = timeUnitWidth || width / Math.max(1, endTime - startTime);
 
-  // 5-state model: a state lights up while it holds processes; an arrow lights up when a process just travelled on it
-  const count = {}; STATES.forEach(x => count[x] = 0);
-  s.procs.forEach(p => count[p.state]++);
-  STATES.forEach(x => {
-    const n = $('nd-' + x); n.style.fill = count[x] ? SC[x] : ''; n.style.stroke = count[x] ? '#fff' : '';
-    $('nn-' + x).textContent = T[x]; $('nc-' + x).textContent = count[x];
+  context.font = '11px sans-serif';
+  context.textAlign = 'center';
+  for (let time = startTime; time < endTime && time < ganttData.length;) {
+    let blockEnd = time;
+    while (blockEnd + 1 < endTime && blockEnd + 1 < ganttData.length &&
+      ganttData[blockEnd + 1] === ganttData[time]) {
+      blockEnd++;
+    }
+
+    const x = (time - startTime) * unitWidth;
+    const blockWidth = (blockEnd - time + 1) * unitWidth;
+    context.fillStyle = getProcessColor(ganttData[time]);
+    context.fillRect(x, 0, Math.max(1, blockWidth - 1), barHeight);
+    if (ganttData[time] >= 0 && blockWidth >= 16) {
+      context.fillStyle = '#fff';
+      context.fillText(ganttData[time], x + blockWidth / 2, barHeight / 2 + 4);
+    }
+    time = blockEnd + 1;
+  }
+
+  context.fillStyle = '#999';
+  context.textAlign = 'left';
+  const labelInterval = Math.ceil(30 / unitWidth);
+  for (let time = startTime; time < endTime; time++) {
+    if (time % labelInterval === 0) {
+      context.fillText(time, (time - startTime) * unitWidth + 1, height - 2);
+    }
+  }
+  return unitWidth;
+}
+
+function drawLiveGanttTimeline() {
+  const scrollViewport = getElement('ganttChartWrap');
+  const canvas = getElement('ganttBlock');
+  const ganttData = ganttHistory;
+  const currentTime = simulator.currentTime;
+  const width = canvas.width = scrollViewport.clientWidth;
+  const height = canvas.height = canvas.clientHeight;
+  const context = canvas.getContext('2d');
+  canvas.style.width = `${width}px`;
+
+  const scrollLeft = scrollViewport.scrollLeft;
+  const barHeight = height - 16;
+  const lastVisibleTime = Math.min(
+    ganttData.length,
+    Math.ceil((scrollLeft + width) / TIME_UNIT_WIDTH) + 1
+  );
+  let time = Math.floor(scrollLeft / TIME_UNIT_WIDTH);
+  while (time > 0 && ganttData[time - 1] === ganttData[time]) time--;
+
+  context.font = '11px sans-serif';
+  context.textAlign = 'center';
+  while (time < lastVisibleTime) {
+    let blockEnd = time;
+    while (blockEnd + 1 < ganttData.length && ganttData[blockEnd + 1] === ganttData[time]) {
+      blockEnd++;
+    }
+
+    const x = time * TIME_UNIT_WIDTH - scrollLeft;
+    const blockWidth = (blockEnd - time + 1) * TIME_UNIT_WIDTH;
+    context.fillStyle = getProcessColor(ganttData[time]);
+    context.fillRect(x, 0, Math.max(1, blockWidth - 1), barHeight);
+    const visibleStart = Math.max(x, 0);
+    const visibleEnd = Math.min(x + blockWidth, width);
+    if (visibleEnd - visibleStart >= 16) {
+      context.fillStyle = ganttData[time] >= 0 ? '#fff' : '#8b93a7';
+      context.fillText(
+        ganttData[time] >= 0 ? ganttData[time] : 'idle',
+        (visibleStart + visibleEnd) / 2,
+        barHeight / 2 + 4
+      );
+    }
+    time = blockEnd + 1;
+  }
+
+  if (currentTime < ganttData.length) {
+    context.fillStyle = 'rgba(0,0,0,.55)';
+    context.fillRect(Math.max(0, currentTime * TIME_UNIT_WIDTH - scrollLeft), 0, width, barHeight);
+  }
+  context.fillStyle = '#fff';
+  context.fillRect(currentTime * TIME_UNIT_WIDTH - scrollLeft - 1, 0, 2, barHeight + 4);
+  context.font = '10px sans-serif';
+  context.textAlign = 'left';
+  const firstVisibleLabel = Math.floor(scrollLeft / TIME_UNIT_WIDTH);
+  const lastVisibleLabel = Math.ceil((scrollLeft + width) / TIME_UNIT_WIDTH);
+  for (let timeLabel = firstVisibleLabel; timeLabel <= lastVisibleLabel; timeLabel++) {
+    context.fillStyle = timeLabel === currentTime ? '#fff' : '#8b93a7';
+    context.fillRect(timeLabel * TIME_UNIT_WIDTH - scrollLeft, barHeight, 1, 3);
+    context.fillText(timeLabel, timeLabel * TIME_UNIT_WIDTH - scrollLeft + 2, height - 3);
+  }
+}
+
+function renderSimulation(followCurrentTime = false) {
+  translations = VIEW_TRANSLATIONS[currentView];
+  const simulation = simulator;
+  const runningProcess = simulation.runningProcess;
+  const statistics = simulation.getStatistics();
+
+  if (simulation.currentTime >= furthestSimulationTime) {
+    furthestSimulationTime = simulation.currentTime;
+    ganttHistory = simulation.ganttTimeline;
+  }
+  document.querySelectorAll('[data-t]').forEach(element => {
+    element.textContent = getTranslation(element.dataset.t);
   });
-  const lit = new Set();
-  for (let i = s.log.length - 1; i >= 0 && s.log[i].t >= s.time - 1; i--) lit.add(s.log[i].type);
-  for (const k in ARROWS) { $('ar-' + k).classList.toggle('on', lit.has(k)); $('al-' + k).textContent = T.arrows[k]; }
+  document.querySelectorAll('[data-title-t]').forEach(element => {
+    element.title = getTranslation(element.dataset.titleT);
+  });
+  document.querySelectorAll('#algorithm option').forEach(option => {
+    option.textContent = translations.algorithmOptions[option.value];
+    option.title = translations.algorithmNames[option.value];
+  });
+  document.querySelectorAll('#workLoadSet option[data-workload]').forEach(option => {
+    option.textContent = translations.workloads[option.dataset.workload];
+  });
 
-  // Three queues: ready, blocked (waiting for I/O) and completed. Each shows as many chips as fit in two rows.
-  const cap = Math.max(3, Math.floor($('readyQueue').clientWidth / (view === 'os' ? 52 : 84)) * 2 - 1);
-  const chips = (list, extra) => list.map(p => `<span class="chip" style="background:${color(p.pid)}">${T.name(p.pid)}${extra ? ' ' + extra(p) : ''}</span>`).join('');
-  const fill = (id, count, html) => { $(id + 'Queue').innerHTML = html || '<small>empty</small>'; $(id + 'ProcessesNumber').textContent = `(${count})`; };
-  const more = (n, word) => n > cap ? `<span class="more">${word}</span>` : '';
-  fill('ready', s.ready.length, chips(s.ready.slice(0, cap)) + more(s.ready.length, `+${s.ready.length - cap} more`));
-  fill('blocked', s.waiting.length, chips(s.waiting.slice(0, cap), p => `(${p.ioLeft})`) + more(s.waiting.length, `+${s.waiting.length - cap} more`));
-  fill('done', s.completed.length, more(s.completed.length, `${s.completed.length - cap} earlier…`) + chips(s.completed.slice(-cap)));
+  getElement('quantumWrap').title = translations.quantumTooltip;
+  getElement('viewBtn').textContent = currentView === 'os' ? translations.storyView : translations.osView;
+  getElement('viewBtn').setAttribute('aria-label', getElement('viewBtn').textContent);
+  getElement('generatorHideShowBtn').title = getElement('generator').classList.contains('collapsed')
+    ? translations.controls.showGenerator
+    : translations.controls.hideGenerator;
+  const switchToFullView = layoutMode === 'simple';
+  getElement('layoutBtn').textContent = switchToFullView ? 'Full View' : 'Simple View';
+  getElement('layoutBtn').title = `Switch to ${switchToFullView ? 'Full' : 'Simple'} View (V)`;
+  getElement('layoutBtn').setAttribute('aria-label', getElement('layoutBtn').title);
+  getElement('playBtn').textContent = playbackTimer || completionChunkTimer ? '⏸ Pause' : '▶ Play';
 
-  // Gantt chart / Time Machine: make the scroll area long enough, keep "now" in view while playing
-  const wrap = $('ganttChartWrap'); $('ganttChartInner').style.width = Math.max(wrap.clientWidth, (maxT + 3) * CW) + 'px';
-  if (follow) { const mx = s.time * CW; if (mx < wrap.scrollLeft || mx > wrap.scrollLeft + wrap.clientWidth - CW) wrap.scrollLeft = Math.max(0, mx - wrap.clientWidth / 2); }
-  drawTimeline(); $('timeLabel').textContent = `Time = ${s.time} / ${maxT}`;
+  getElement('cpuBlock').innerHTML = runningProcess
+    ? `<div class="big" style="background:${getProcessColor(runningProcess.pid)}">${translations.formatProcessName(runningProcess.pid)}</div><div>${translations.burst}: <b>${runningProcess.remainingCpuBurst}</b> (${translations.remaining}: <b>${runningProcess.remainingCpuTime}</b>)${simulation.schedulingAlgorithm.usesTimeQuantum ? `<br>${translations.shift}: <b>${simulation.remainingQuantum}</b>` : ''}</div>`
+    : `<div class="big">${translations.IDLE}</div><div>${translations.noProcess}</div>`;
+  getElement('mode').textContent = translations[simulation.cpuMode];
+  getElement('mode').className = `mode ${simulation.cpuMode}`;
 
-  // Metrics
-  $('metrics').innerHTML = `<span>time = <b>${s.time}</b></span><span>Done <b>${st.finished}/${st.total}</b></span>
-    <span>Avg waiting <b>${fmt(st.wait)}</b></span><span>Avg turnaround <b>${fmt(st.turnaround)}</b></span>
-    <span>Avg response <b>${fmt(st.response)}</b></span><span>${T.ctx} <b>${st.ctx}</b></span><span>CPU use <b>${fmt(st.util)}%</b></span>`;
+  const processCountsByState = Object.fromEntries(PROCESS_STATES.map(state => [state, 0]));
+  simulation.processes.forEach(process => processCountsByState[process.state]++);
+  PROCESS_STATES.forEach(processState => {
+    const stateNode = getElement(`lifecycle-node-${processState}`);
+    stateNode.style.fill = processCountsByState[processState] ? PROCESS_STATE_COLORS[processState] : '';
+    stateNode.style.stroke = processCountsByState[processState] ? '#fff' : '';
+    getElement(`lifecycle-name-${processState}`).textContent = translations[processState];
+    getElement(`lifecycle-count-${processState}`).textContent = processCountsByState[processState];
+  });
 
-  // Process table (keeps its scroll position while updating). Times appear once they are known.
-  const box = $('processTable'), y = box.scrollTop, MAX = 400, dash = '–';
-  box.innerHTML = '<table class="pt"><thead><tr><th>PID</th><th>State</th><th>Arr</th><th>Burst</th><th>Left</th><th>Pri</th><th>I/O</th><th>Completion</th><th>Turnaround</th><th>Waiting</th><th>Response</th></tr></thead><tbody>' +
-    s.procs.slice(0, MAX).map(p => {
-      const done = p.state === 'TERMINATED', tat = p.finish - p.arrival;
-      return `<tr data-pid="${p.pid}" class="${p.state} ${p.pid === selPid ? 'sel' : ''}"><td>${T.name(p.pid)}</td> <td><span class="dot" style="background:${SC[p.state]}"></span>${T[p.state]}</td><td>${p.arrival}</td>
-        <td>${p.totalCpu}</td><td>${p.remaining}</td><td>${p.priority}</td><td>${p.ioCount}</td>
-        <td>${done ? p.finish : dash}</td><td>${done ? tat : dash}</td><td>${done ? tat - p.totalCpu - p.totalIo : dash}</td>
-        <td>${p.firstRun >= 0 ? p.firstRun - p.arrival : dash}</td></tr>`;
+  const recentlyUsedTransitions = new Set();
+  for (let logIndex = simulation.kernelLog.length - 1;
+    logIndex >= 0 && simulation.kernelLog[logIndex].time >= simulation.currentTime - 1;
+    logIndex--) {
+    recentlyUsedTransitions.add(simulation.kernelLog[logIndex].type);
+  }
+  for (const transitionName in LIFECYCLE_TRANSITIONS) {
+    getElement(`lifecycle-arrow-${transitionName}`).classList.toggle('active', recentlyUsedTransitions.has(transitionName));
+    getElement(`lifecycle-label-${transitionName}`).textContent = translations.arrows[transitionName];
+  }
+
+  const visibleQueueCapacity = Math.max(
+    3,
+    Math.floor(getElement('readyQueue').clientWidth / (currentView === 'os' ? 52 : 84)) * 2 - 1
+  );
+  const renderProcessChips = (processes, formatExtraText) =>
+    processes.map(process =>
+      `<span class="chip" style="background:${getProcessColor(process.pid)}">${translations.formatProcessName(process.pid)}${formatExtraText ? ` ${formatExtraText(process)}` : ''}</span>`
+    ).join('');
+  const renderQueue = (queueName, processCount, queueContents) => {
+    getElement(`${queueName}Queue`).innerHTML = queueContents || `<small>${translations.emptyQueue}</small>`;
+    getElement(`${queueName}ProcessesNumber`).textContent = `(${processCount})`;
+  };
+  const renderOverflowLabel = (hiddenCount, label) =>
+    hiddenCount > visibleQueueCapacity ? `<span class="more">${label}</span>` : '';
+
+  renderQueue(
+    'ready',
+    simulation.readyQueue.length,
+    renderProcessChips(simulation.readyQueue.slice(0, visibleQueueCapacity)) +
+    renderOverflowLabel(simulation.readyQueue.length, `+${simulation.readyQueue.length - visibleQueueCapacity} ${translations.moreWord}`)
+  );
+  renderQueue(
+    'blocked',
+    simulation.blockedProcesses.length,
+    renderProcessChips(
+      simulation.blockedProcesses.slice(0, visibleQueueCapacity),
+      process => `(${process.remainingIoTime})`
+    ) + renderOverflowLabel(
+      simulation.blockedProcesses.length,
+      `+${simulation.blockedProcesses.length - visibleQueueCapacity} ${translations.moreWord}`
+    )
+  );
+  renderQueue(
+    'done',
+    simulation.completedProcesses.length,
+    renderOverflowLabel(
+      simulation.completedProcesses.length,
+      `${simulation.completedProcesses.length - visibleQueueCapacity} ${translations.earlierWord}…`
+    ) + renderProcessChips(simulation.completedProcesses.slice(-visibleQueueCapacity))
+  );
+
+  const ganttScrollViewport = getElement('ganttChartWrap');
+  getElement('ganttChartInner').style.width =
+    `${Math.max(ganttScrollViewport.clientWidth, (furthestSimulationTime + 3) * TIME_UNIT_WIDTH)}px`;
+  if (followCurrentTime) {
+    const currentTimePosition = simulation.currentTime * TIME_UNIT_WIDTH;
+    if (currentTimePosition < ganttScrollViewport.scrollLeft ||
+      currentTimePosition > ganttScrollViewport.scrollLeft + ganttScrollViewport.clientWidth - TIME_UNIT_WIDTH) {
+      ganttScrollViewport.scrollLeft = Math.max(
+        0,
+        currentTimePosition - ganttScrollViewport.clientWidth / 2
+      );
+    }
+  }
+  drawLiveGanttTimeline();
+  getElement('timeLabel').textContent = ` | Time = ${simulation.currentTime} / ${furthestSimulationTime}`;
+
+  getElement('metrics').innerHTML = `<span>${translations.metrics.time} = <b>${simulation.currentTime}</b></span><span>${translations.metrics.finished} <b>${statistics.finishedProcessCount}/${statistics.totalProcessCount}</b></span>
+    <span>${translations.metrics.waiting} <b>${formatDecimal(statistics.averageWaitingTime)}</b></span><span>${translations.metrics.turnaround} <b>${formatDecimal(statistics.averageTurnaroundTime)}</b></span>
+    <span>${translations.metrics.response} <b>${formatDecimal(statistics.averageResponseTime)}</b></span><span>${translations.metrics.context} <b>${statistics.contextSwitchCount}</b></span>
+    <span>${translations.metrics.utilization} <b>${formatDecimal(statistics.cpuUtilization)}%</b></span>`;
+
+  const processTable = getElement('processTable');
+  const previousScrollTop = processTable.scrollTop;
+  const maximumDisplayedProcesses = 400;
+  const unknownValue = '–';
+  const headers = translations.tableHeaders;
+  processTable.innerHTML =
+    `<table class="processTable"><thead><tr><th>${headers.pid}</th><th>${headers.state}</th><th>${headers.arrival}</th><th>${headers.burst}</th><th>${headers.remaining}</th><th>${headers.priority}</th><th title="${headers.ioTitle}">${headers.ioBurstCount}</th><th>${headers.completion}</th><th>${headers.turnaround}</th><th>${headers.waiting}</th><th>${headers.response}</th></tr></thead><tbody>` +
+    simulation.processes.slice(0, maximumDisplayedProcesses).map(process => {
+      const isTerminated = process.state === 'TERMINATED';
+      const turnaroundTime = process.finishTime - process.arrivalTime;
+      return `<tr data-process-id="${process.pid}" class="${process.state} ${process.pid === selectedProcessId ? 'selected' : ''}">
+        <td>${translations.formatProcessName(process.pid)}</td>
+        <td>${translations[process.state]}</td><td>${process.arrivalTime}</td>
+        <td>${process.totalCpuTime}</td><td>${process.remainingCpuTime}</td><td>${process.priority}</td><td>${process.ioBurstCount}</td>
+        <td>${isTerminated ? process.finishTime : unknownValue}</td><td>${isTerminated ? turnaroundTime : unknownValue}</td><td>${isTerminated ? turnaroundTime - process.totalCpuTime - process.totalIoTime : unknownValue}</td>
+        <td>${process.firstRunTime >= 0 ? process.firstRunTime - process.arrivalTime : unknownValue}</td></tr>`;
     }).join('') + '</tbody></table>' +
-    (s.procs.length > MAX ? `<small>…showing the first ${MAX} of ${s.procs.length}</small>` : '');
-  box.scrollTop = y;
+    (simulation.processes.length > maximumDisplayedProcesses
+      ? `<small>…${translations.showingFirst} ${maximumDisplayedProcesses} ${translations.ofWord} ${simulation.processes.length}</small>`
+      : '');
+  processTable.scrollTop = previousScrollTop;
 
-  // Inspector: PCB + TCB of the selected process
-  const p = s.procs.find(q => q.pid === selPid);
-  $('checkPCB/TCB').innerHTML = p ? `<b>${T.name(p.pid)}</b> · ${T[p.state]} · priority ${p.priority} · arrival ${p.arrival}<br>
-    Burst time ${p.totalCpu} (left ${p.remaining}) · ${p.ioCount} I/O burst(s) of ${p.ioCount ? p.totalIo / p.ioCount : 0}<br>
-    Parent: ${p.parent ? T.name(p.parent) : 'none'} · PC register: ${p.totalCpu - p.remaining}<br>
-    ${p.threads.map(th => `${T.thread} ${th.tid}: ${T[p.state]}, ${th.stack}`).join('<br>')}<br>
-    <i>Shared: code, heap, open files</i>` : 'Click a row in the table.';
+  const selectedProcess = simulation.processes.find(process => process.pid === selectedProcessId);
+  const inspectorLabels = translations.inspector;
+  getElement('pcbDetails').innerHTML = selectedProcess
+    ? `<b>${translations.formatProcessName(selectedProcess.pid)}</b> · ${translations[selectedProcess.state]} · ${inspectorLabels.priority} ${selectedProcess.priority} · ${inspectorLabels.arrival} ${selectedProcess.arrivalTime}<br>
+    ${inspectorLabels.burst} ${selectedProcess.totalCpuTime} (${inspectorLabels.remaining} ${selectedProcess.remainingCpuTime}) · ${inspectorLabels.ioBurstCount} ${selectedProcess.ioBurstCount}${selectedProcess.ioBurstCount ? `, ${inspectorLabels.ioEach} ${selectedProcess.totalIoTime / selectedProcess.ioBurstCount}` : ''}<br>
+    ${inspectorLabels.parent}: ${selectedProcess.parent ? translations.formatProcessName(selectedProcess.parent) : inspectorLabels.none} · ${inspectorLabels.pc}: ${selectedProcess.totalCpuTime - selectedProcess.remainingCpuTime}<br>
+    ${selectedProcess.threads.map(thread => `${inspectorLabels.thread} ${thread.threadId}: ${translations[selectedProcess.state]}, ${inspectorLabels.privateStack} ${thread.privateStack}`).join('<br>')}<br>
+    <i>${inspectorLabels.shared}: ${inspectorLabels.code}, ${inspectorLabels.heap}, ${inspectorLabels.files}</i>`
+    : translations.selectProcess;
+  getElement('pcbCard').hidden = !processCardIsOpen;
 
-  // Kernel log (newest first). Append only new events to avoid rebuilding a long history on every tick.
-  const text = e => T.sys[e.type].replace('{n}', T.name(e.pid)).replace('{x}', e.x);
-  const logBox = $('log');
-  const rebuildLog = logSource !== s.log || logCount > s.log.length || logView !== view;
-  if (logSource !== s.log && whyEntry && !s.log.includes(whyEntry)) whyEntry = null;
-  if (rebuildLog) {
+  const kernelLog = simulation.kernelLog;
+  const formatKernelLogEntry = entry =>
+    translations.kernelLogMessages[entry.type]
+      .replace('{n}', translations.formatProcessName(entry.processId))
+      .replace('{x}', entry.details);
+  const logBox = getElement('log');
+  const shouldRebuildLog = renderedLogSource !== kernelLog ||
+    renderedLogEntryCount > kernelLog.length ||
+    renderedLogView !== currentView;
+  if (renderedLogSource !== kernelLog && selectedLogEntry && !kernelLog.includes(selectedLogEntry)) {
+    selectedLogEntry = null;
+  }
+  if (shouldRebuildLog) {
     logBox.replaceChildren();
-    logCount = 0;
-    selectedLogRow = null;
+    renderedLogEntryCount = 0;
+    selectedLogElement = null;
   }
-  const firstNewIndex = rebuildLog ? 0 : logCount;
-  const newLines = document.createDocumentFragment();
-  for (let i = s.log.length - 1; i >= firstNewIndex; i--) {
-    const e = s.log[i];
-    const row = document.createElement('div');
-    row.className = `ll ${e.type}${e === whyEntry ? ' sel' : ''}`;
-    row.dataset.i = i;
-    row.textContent = `t${e.t}: ${text(e)}`;
-    if (e === whyEntry) selectedLogRow = row;
-    newLines.appendChild(row);
-  }
-  if (rebuildLog) logBox.appendChild(newLines);
-  else if (newLines.childNodes.length) logBox.insertBefore(newLines, logBox.firstChild);
-  logSource = s.log;
-  logCount = s.log.length;
-  logView = view;
 
-  // "Why?" box: the reason for the clicked log line, or for the latest scheduling decision
-  if (whyEntry) {
-    const d = whyEntry.type === 'dispatch' ? s.decisions[whyEntry.d] : null;
-    $('explanation').innerHTML = `<b>t${whyEntry.t}: ${text(whyEntry)}</b><br>` + (d ? d.why(T) : T.explanation[whyEntry.type]);
-  } else {
-    const d = s.decisions[s.decisions.length - 1];
-    $('explanation').textContent = d ? `t=${d.t}: ${d.why(T)}` : 'Press Play, or click a line in the log.';
+  const firstNewEntryIndex = shouldRebuildLog ? 0 : renderedLogEntryCount;
+  const newLogEntries = document.createDocumentFragment();
+  for (let logIndex = kernelLog.length - 1; logIndex >= firstNewEntryIndex; logIndex--) {
+    const entry = kernelLog[logIndex];
+    const logElement = document.createElement('div');
+    logElement.className = `kernelLogEntry ${entry.type}${entry === selectedLogEntry ? ' selected' : ''}`;
+    logElement.dataset.index = logIndex;
+    logElement.textContent = `[TIME ${entry.time}]: ${formatKernelLogEntry(entry)}`;
+    if (entry === selectedLogEntry) selectedLogElement = logElement;
+    newLogEntries.appendChild(logElement);
+  }
+  if (shouldRebuildLog) {
+    logBox.appendChild(newLogEntries);
+  } else if (newLogEntries.childNodes.length) {
+    logBox.insertBefore(newLogEntries, logBox.firstChild);
+  }
+  renderedLogSource = kernelLog;
+  renderedLogEntryCount = kernelLog.length;
+  renderedLogView = currentView;
+
+  getElement('explanationCard').hidden = !selectedLogEntry;
+  if (selectedLogEntry) {
+    const decision = selectedLogEntry.type === 'dispatch'
+      ? simulation.schedulingDecisions[selectedLogEntry.decisionIndex]
+      : null;
+    getElement('explanation').innerHTML =
+      `<b>t${selectedLogEntry.time}: ${formatKernelLogEntry(selectedLogEntry)}</b><br>` +
+      (decision
+        ? decision.explainChoice(translations)
+        : translations.explanation[selectedLogEntry.type]);
   }
 }
 
-// ---------- compare: run all algorithms on the SAME workload, no page reload ----------
-$('compareBtn').onclick = async () => {
-  pause(); $('main').hidden = true; $('compare').hidden = false;
-  const box = $('comparisonGrid'); box.innerHTML = 'Computing…';
-  const q = Math.max(1, +$('quantum').value || 1), res = [];
-  for (const k in Algorithms) {
-    const s = new Simulator(specs, Algorithms[k], q);
-    while (!s.done) s.tick();
-    res.push({ label: Algorithms[k].label, s, st: s.stats() });
-    await new Promise(r => setTimeout(r));          // let the browser breathe between algorithms
-  }
-  const best = f => Math.min(...res.map(x => x.st[f]));
-  const cls = (x, f) => x.st[f] === best(f) ? 'best' : '';
-  box.innerHTML = res.map((x, i) => `<div class="card"><h3>${x.label}</h3><canvas id="cc${i}"></canvas>
-    <div class="small">Avg waiting <span class="${cls(x, 'wait')}">${fmt(x.st.wait)}</span><br>
-    Avg turnaround <span class="${cls(x, 'turnaround')}">${fmt(x.st.turnaround)}</span><br>
-    Avg response <span class="${cls(x, 'response')}">${fmt(x.st.response)}</span><br>
-    Context switches <span class="${cls(x, 'ctx')}">${x.st.ctx}</span><br>Total time ${x.s.time}</div></div>`).join('');
-  res.forEach((x, i) => drawGantt($('cc' + i), x.s.gantt, 0, x.s.gantt.length));
-};
-$('backBtn').onclick = () => { $('compare').hidden = true; $('main').hidden = false; render(); };
-window.onresize = () => sim && render();
 
+// ===== compare =====
+getElement('compareBtn').onclick = async () => {
+  pausePlayback(); getElement('main').hidden = true; getElement('compare').hidden = false;
+  const comparisonContainer = getElement('comparisonGrid');
+  comparisonContainer.textContent = 'Computing…';
+  const timeQuantum = Math.max(1, +getElement('quantum').value || 1);
+  const algorithmResults = [];
+
+  for (const algorithmKey in SCHEDULING_ALGORITHMS) {
+    const algorithmSimulation = new SchedulingSimulator(
+      processSpecifications,
+      SCHEDULING_ALGORITHMS[algorithmKey],
+      timeQuantum
+    );
+    while (!algorithmSimulation.isComplete) {
+      algorithmSimulation.advanceOneTimeUnit();
+    }
+    algorithmResults.push({
+      algorithmLabel: SCHEDULING_ALGORITHMS[algorithmKey].label,
+      simulation: algorithmSimulation,
+      statistics: algorithmSimulation.getStatistics()
+    });
+    await new Promise(resolve => setTimeout(resolve));
+  }
+
+  const metrics = [
+    {
+      label: 'Avg. turnaround time',
+      value: result => result.statistics.averageTurnaroundTime,
+      format: formatDecimal
+    },
+    {
+      label: 'Avg. waiting time',
+      value: result => result.statistics.averageWaitingTime,
+      format: formatDecimal
+    },
+    {
+      label: 'Avg. response time',
+      value: result => result.statistics.averageResponseTime,
+      format: formatDecimal
+    },
+    {
+      label: 'Context switches',
+      value: result => result.statistics.contextSwitchCount,
+      format: String
+    },
+    {
+      label: 'CPU utilization',
+      value: result => result.statistics.cpuUtilization,
+      format: value => `${formatDecimal(value)}%`,
+      higherIsBetter: true
+    },
+    {
+      label: 'Total time',
+      value: result => result.simulation.currentTime,
+      format: String
+    }
+  ];
+
+  comparisonContainer.innerHTML = `<section class="comparisonMetrics">
+    <h3>Performance metrics</h3>
+    <p>Bars are scaled within each metric; exact values are shown beside them.</p>
+    <div class="comparisonMetricGrid">${metrics.map(metric => {
+    const values = algorithmResults.map(metric.value);
+    const bestValue = metric.higherIsBetter ? Math.max(...values) : Math.min(...values);
+    const maximumValue = Math.max(...values);
+    return `<div class="card comparisonMetric"><h4>${metric.label}</h4>
+        <div class="vBars">${algorithmResults.map((result, index) => {
+      const value = values[index];
+      const barHeight = maximumValue ? Math.max(2, value / maximumValue * 100) : 2;
+      return `<div class="vBar">
+            <strong class="${value === bestValue ? 'best' : ''}">${metric.format(value)}</strong>
+            <span class="vBarTrack"><span class="vBarFill" style="height:${barHeight}%;background:${getProcessColor(index)}"></span></span>
+            <span class="vBarLabel">${result.algorithmLabel}</span>
+          </div>`;
+    }).join('')}</div>
+      </div>`;
+  }).join('')}</div>
+  </section>
+  <section class="comparisonCharts"><h3>Scheduling timelines</h3><div class="comparisonChartGrid">
+    ${algorithmResults.map((result, index) => `<div class="card"><h4>${result.algorithmLabel}</h4>
+      <div class="comparisonTimelineViewport"><canvas id="comparisonTimeline-${index}"></canvas></div></div>`).join('')}
+  </div></section>`;
+  algorithmResults.forEach((result, index) => {
+    const canvas = getElement(`comparisonTimeline-${index}`);
+    const ganttData = result.simulation.ganttTimeline;
+    const canvasWidth = Math.max(canvas.parentElement.clientWidth, ganttData.length * TIME_UNIT_WIDTH);
+    canvas.style.width = `${canvasWidth}px`;
+    drawGanttChart(canvas, ganttData, 0, ganttData.length, TIME_UNIT_WIDTH);
+  });
+};
+window.onresize = () => simulator && renderSimulation();
 // ---------- keyboard shortcuts ----------
-const KEYS = { 
-  ArrowLeft: 'prevBtn', 
-  ArrowRight: 'nextBtn', 
-  ' ': 'playBtn', 
-  1: 'startBtn', 
-  0: 'finishBtn', 
-  r: 'resetBtn', 
-  x: 'viewBtn', 
-  '+': 'speedUp', 
-  '=': 'speedUp', 
+const KEYBOARD_ACTIONS = {
+  ArrowLeft: 'prevBtn',
+  ArrowRight: 'nextBtn',
+  ' ': 'playBtn',
+  1: 'startBtn',
+  0: 'finishBtn',
+  r: 'resetBtn',
+  x: 'viewBtn',
+  v: 'layoutBtn',
+  '=': 'speedUp',
   '-': 'speedDown'
 };
 
-function stepSpeed(delta) {
-  const sel = $('speed');
-  const next = sel.selectedIndex + delta;
-  if (next >= 0 && next < sel.options.length) {
-    sel.selectedIndex = next;
-    sel.dispatchEvent(new Event('change', { bubbles: true }));
+function adjustPlaybackSpeed(delta) {
+  const speedSelect = getElement('speed');
+  const nextSpeedIndex = speedSelect.selectedIndex + delta;
+  if (nextSpeedIndex >= 0 && nextSpeedIndex < speedSelect.options.length) {
+    speedSelect.selectedIndex = nextSpeedIndex;
+    speedSelect.dispatchEvent(new Event('change', { bubbles: true }));
   }
-  sel.blur();
+  speedSelect.blur();
 }
 
-document.addEventListener('keydown', e => {
-  const tag = e.target.tagName;
-  const action = KEYS[e.key];
+document.addEventListener('keydown', keyboardEvent => {
+  const targetTagName = keyboardEvent.target.tagName;
+  const keyboardAction = KEYBOARD_ACTIONS[keyboardEvent.key];
 
   // Ignore typing in text fields; only ignore SELECT if the key isn't a player shortcut
-  if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-  if (tag === 'SELECT' && !action) return;
+  if (targetTagName === 'INPUT' || targetTagName === 'TEXTAREA') return;
+  if (targetTagName === 'SELECT' && !keyboardAction) return;
 
-  if (!action || $('main').hidden || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (!keyboardAction || getElement('main').hidden ||
+    keyboardEvent.ctrlKey || keyboardEvent.altKey || keyboardEvent.metaKey) return;
 
-  e.preventDefault();                       // stop the page/buttons from reacting to the key themselves
-  if (e.repeat && e.key === ' ') return;    // holding Space shouldn't flip Play/Pause repeatedly
+  keyboardEvent.preventDefault();
+  if (keyboardEvent.repeat && keyboardEvent.key === ' ') return;
 
-  if (action === 'speedUp') {
-    stepSpeed(1);
-  } else if (action === 'speedDown') {
-    stepSpeed(-1);
+  if (keyboardAction === 'speedUp') {
+    adjustPlaybackSpeed(1);
+  } else if (keyboardAction === 'speedDown') {
+    adjustPlaybackSpeed(-1);
   } else {
-    $(action).click();                      // same as clicking the button
+    getElement(keyboardAction).click();
   }
 });
 
-// Keep your existing onchange handler, just make sure it blurs the select at the end
-const prevOnChange = $('speed').onchange;
-$('speed').onchange = (e) => {
-  if (prevOnChange) prevOnChange(e);
-  $('speed').blur();
+// Preserve any existing speed-change handler and return focus from the select.
+const previousSpeedChangeHandler = getElement('speed').onchange;
+getElement('speed').onchange = speedChangeEvent => {
+  if (previousSpeedChangeHandler) previousSpeedChangeHandler(speedChangeEvent);
+  getElement('speed').blur();
 };
 
-generate();   // start with a random workload
+generateProcesses();
