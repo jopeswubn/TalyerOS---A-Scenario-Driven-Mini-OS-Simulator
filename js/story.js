@@ -14,13 +14,13 @@
 
 const Views = {
   os: {
-    title: 'TalyerOS', cpu: 'Active CPU', states: 'Process State Diagram', ready: 'Ready Queue', blocked: 'I/O (Blocked) Queue', done: 'Completed Queue',
+    title: 'TalyerOS', cpu: 'CPU', states: 'Process State Diagram', ready: 'Ready Queue', blocked: 'I/O (Blocked) Queue', done: 'Completed',
     gantt: 'Gantt Chart', grid: 'Process Table', check: 'PCB / TCB', explain: 'Explanation', log: 'Kernel Log',
     burst: 'CPU burst', shift: 'quantum', ctx: 'Context switches', thread: 'Thread',
     KERNEL: 'KERNEL MODE', USER: 'USER MODE', IDLE: 'IDLE',
     NEW: 'New', READY: 'Ready', RUNNING: 'Running', WAITING: 'Waiting (I/O)', TERMINATED: 'Terminated',
     name: pid => 'P' + pid,
-    explaination: {
+    explanation: {
       create_process: 'A new process arrived, so the kernel built its PCB and put it in the ready queue.',
       dispatch: 'The scheduler picked this process from the ready queue.',
       io_request: 'Its CPU burst ended and the next burst is I/O, so it is blocked and the CPU is free again.',
@@ -41,12 +41,12 @@ const Views = {
   },
   story: {
     title: 'TalyerOS - Car Repair Shop', cpu: 'Repair Bay', states: 'Car Repair State Diagram', ready: 'Waiting Lane', blocked: 'Waiting for new parts', done: 'Picked-up Cars',
-    gantt: 'Bay Timeline', grid: 'Job Board', check: 'Job Ticket (PCB) / Tasks (TCB)', explain: 'Explanation', log: 'Manager’s Log',
+    gantt: 'Bay Timeline', grid: 'Job Board', check: 'Job Ticket / Tasks', explain: 'Explanation', log: 'Manager’s Log',
     burst: 'repair time', shift: 'shift', ctx: 'Car swaps', thread: 'Mechanic task',
     KERNEL: 'MANAGER MODE', USER: 'MECHANIC WORKING', IDLE: 'BAY EMPTY',
     NEW: 'Car arrives', READY: 'In waiting lane', RUNNING: 'In the bay', WAITING: 'Waiting for parts', TERMINATED: 'Picked up',
     name: pid => 'Car #' + pid,
-    explaination: {
+    explanation: {
       create_process: 'A new car arrived, so the manager opened a job ticket and put it in the waiting lane.',
       dispatch: 'The manager picked this car from the waiting lane for the repair bay.',
       io_request: 'The mechanic needs a part that is not in stock, so the car waits at the parts counter and the bay is free.',
@@ -62,7 +62,7 @@ const Views = {
       io_request: '{n} must wait for parts to be ordered',
       io_done: 'Parts arrived for {n}, back to the lane',
       yield: 'Shift over: {n} pushed back to the waiting lane',
-      terminate: '{n} is fixed and picked up! 🎉'
+      terminate: '{n} is fixed and picked up'
     }
   }
 };

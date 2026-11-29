@@ -18,10 +18,12 @@
             <option value="4">0.50x</option>
             <option value="6">0.75x</option>
             <option value="8" selected>1.00x</option>
-            <option value="10">1.25x</option>
-            <option value="12">1.50x</option>
-            <option value="14">1.75x</option>
             <option value="16">2.00x</option>
+            <option value="24">3.00x</option>
+            <option value="32">4.00x</option>
+            <option value="48">6.00x</option>
+            <option value="64">8.00x</option>
+            <option value="80">10.00x</option>
         </select></label>
         <button id="resetBtn">Reset</button>
         <button id="compareBtn">Compare Algorithms</button>
@@ -31,7 +33,7 @@
     <div id="main">
         <aside id="generator" class="card">
             <div class="generatorHeader">
-                <button id="generatorHideShowBtn" title="Hide process generator">X</button>
+                <button id="generatorHideShowBtn" title="Hide process generator">◀</button>
                 <h3>Generate Processes</h3>
             </div>
             <div class="processInputTable">
@@ -91,9 +93,9 @@
         </main>
 
         <aside id="rightSide">
-            <section class="card" hidden>
-                <h3 data-="check">PCB / TCB</h3>
-                <div id="checkPCBTCB" class="description">Click a row in the Process table.</div>
+            <section class="card" >
+                <h3 data-t="check">PCB / TCB</h3>
+                <div id="checkPCB/TCB" class="description">Click a row in the Process table.</div>
             </section>
             <section class="card changeSize">
                 <h3><span data-t="log">Kernel Log</span></h3>
