@@ -4,7 +4,7 @@ A browser-based CPU scheduling simulator that demonstrates processes, threads, k
 
 ## How to Run
 
-Open `index.html` in a web browser. The project uses plain HTML, CSS, and JavaScript; no build step or package installation is required.
+Open `index.html` in a web browser. The project uses plain HTML, CSS, and JavaScript. No build step or package installation is required.
 
 ## Project layout
 
