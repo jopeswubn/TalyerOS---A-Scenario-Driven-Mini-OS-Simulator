@@ -20,7 +20,7 @@ Open `index.html` in a web browser. The project uses plain HTML, CSS, and JavaSc
 ## Key shortcuts
 - Left Arrow - Previous Button
 - Right Arrow - nextBtn
-- Space - Play Button
+- Space - Play / Pause Button
 - 1 - Start Button
 - 0 - End Button
 - r - Reset Button
