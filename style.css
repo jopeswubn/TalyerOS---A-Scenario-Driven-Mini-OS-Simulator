@@ -1,16 +1,32 @@
 :root {
-       --bg: #fcfcfc;
-       --card: #e4eaf5;
-       --line: #2d3444;
-       --text: #000000;
-       --accent: #050509;
+       --bg: #e8e1c1;
+       --card: #f4f3db;
+       --line: #c9be65;
+       --text: #24241e;
+       --accent: #1a1d15;
 }
 
-body.story {
-       --bg: #ffbf00;
-       --card: #f2cf7e;
-       --line: #ffe642;
-       --accent: #ff7900;
+body.story:not(.dark) {
+       --bg: #f3d479;
+       --card: #e7d3a6;
+       --line: #af9734;
+       --accent: #ed852a;
+}
+
+body.dark {
+       --bg: #101116;
+       --card: #1f232b;
+       --line: #353a43;
+       --text: #e7eaf0;
+       --accent: #3e5074;
+}
+
+body.story.dark {
+       --bg: #1d1912;
+       --card: #2b251b;
+       --line: #5a4b31;
+       --text: #f5ead5;
+       --accent: #f0ad4e;
 }
 
 * {
@@ -25,19 +41,123 @@ body {
        overflow: hidden;
        background: var(--bg);
        color: var(--text);
-       font: 13px system-ui, sans-serif;
+       font: 13px system-ui, __Inter_aaf875;
+       transition: background-color .18s ease, color .18s ease;
 }
 
 .topbar {
        flex: none;
-       display: flex;
-       flex-wrap: wrap;
+       display: grid;
+       grid-template-columns: minmax(0, 1fr) 370px minmax(0, 1fr);
        align-items: center;
-       justify-content: space-between;
        gap: 8px;
        padding: 6px 10px;
+       background: var(--bg);
+       height: 100px;
+}
+
+.topbar h1 {
+       margin: 0;
+       font-size: 20px;
+       white-space: nowrap;
+}
+
+.topLeft,
+.topCenter,
+.topRight {
+       display: flex;
+       align-items: center;
+       gap: 10px;
+       min-width: 0;
+}
+
+.topCenter {
+       width: 370px;
+       justify-content: space-between;
+}
+
+.topRight {
+       width: 100%;
+       justify-content: flex-end;
+}
+
+.menuBtn {
+       background: var(--bg);
+       color: var(--text);
+       padding: 5px 11px;
+}
+
+.iconBtn {
+       width: 36px;
+       height: 34px;
+       padding: 6px;
+}
+
+.themeToggleBtn {
        background: var(--card);
-       border-bottom: 1px solid var(--line);
+       color: var(--text);
+       border: 1px solid var(--line);
+}
+
+.projectIcon {
+       display: block;
+       width: 88px;
+       height: 88px;
+       object-fit: contain;
+}
+
+.toolbarIcon {
+       display: block;
+       width: 22px;
+       height: 22px;
+       object-fit: contain;
+}
+
+body.dark .toolbarIcon {
+       filter: invert(1);
+}
+
+.topCenter label:first-child {
+       width: 215px;
+       justify-content: space-between;
+}
+
+#algorithm {
+       width: 145px;
+       min-width: 0;
+       text-overflow: ellipsis;
+}
+
+#quantumWrap {
+       width: 140px;
+       justify-content: space-between;
+}
+
+#quantum {
+       width: 70px;
+}
+
+#layoutBtn,
+#viewBtn {
+       width: 112px;
+       white-space: nowrap;
+}
+
+#projectDescriptionPanel h1 {
+       font-size: 36px;
+       text-align: center;
+}
+
+#projectDescriptionPanel {
+       display: none;
+}
+
+#projectDescriptionPanel p {
+       overflow-wrap: anywhere;
+}
+
+body.simple #projectDescriptionPanel {
+       display: block;
 }
 
 button,
@@ -51,7 +171,31 @@ input {
        padding: 4px 8px;
 }
 
+select {
+       max-width: 100%;
+       color: var(--text);
+       background-color: var(--card);
+       color-scheme: light;
+}
+
+select option {
+       color: var(--text);
+       background-color: var(--card);
+}
+
+body.dark select {
+       color-scheme: dark;
+}
+
+select,
+select option {
+       text-overflow: ellipsis;
+}
+
 button {
+       display: inline-flex;
+       align-items: center;
+       justify-content: center;
        cursor: pointer;
        background: var(--accent);
        border: 0;
@@ -82,6 +226,10 @@ label {
        padding: 8px;
 }
 
+#main.generator-hidden {
+       grid-template-columns: minmax(0, 1fr) 300px;
+}
+
 #generator {
        width: 300px;
        display: flex;
@@ -97,26 +245,13 @@ label {
 }
 
 .generatorHeader h3 {
-    margin: 0;
-}
-
-#generatorHideShowBtn {
-    padding: 2px 9px;
+       margin: 0;
 }
 
 #generator.collapsed {
-       width: 38px;
-       padding: 6px 4px;
-}
-
-#generator.collapsed .generatorHeader {
-       justify-content: center;
-}
-
-#generator.collapsed .generatorHeader h3,
-#generator.collapsed> :not(.generatorHeader) {
        display: none;
 }
+
 
 #center,
 #rightSide {
@@ -133,8 +268,8 @@ label {
 }
 
 .queues {
-    display: flex;
-    gap: 6px;
+       display: flex;
+       gap: 6px;
 }
 
 .queues .card {
@@ -154,12 +289,27 @@ label {
        border-radius: 8px;
        padding: 6px 8px;
        min-width: 0;
+       transition: background-color .18s ease, border-color .18s ease;
 }
 
 .card h3 {
        margin: 0 0 4px;
        font-size: 13px;
-       color: var(--accent);
+       color: var(--text);
+}
+
+.cardHead {
+       display: flex;
+       align-items: center;
+       gap: 8px;
+}
+
+.cardHead .closeBtn {
+       margin-left: auto;
+       width: 28px;
+       height: 28px;
+       padding: 0;
+       flex: none;
 }
 
 .changeSize {
@@ -178,6 +328,7 @@ label {
 .description {
        font-size: 12px;
        line-height: 1.4;
+       overflow-wrap: anywhere;
 }
 
 .processInputTable {
@@ -187,11 +338,22 @@ label {
 }
 
 .processInputTable label {
-    justify-content: space-between;
+       justify-content: space-between;
 }
 
-.processInputTable input, .processInputTable select {
-    width: 150px;
+.processInputTable input,
+.processInputTable select {
+       width: 150px;
+}
+
+.range {
+       display: flex;
+       align-items: center;
+       gap: 4px;
+}
+
+.processInputTable .range input {
+       width: 62px;
 }
 
 #processCustomization table {
@@ -204,7 +366,7 @@ label {
 #processCustomization th {
        position: sticky;
        top: 0;
-       background: var(--card);
+       border-bottom: 1px solid var(--line);
 }
 
 #processCustomization td,
@@ -251,47 +413,47 @@ label {
        background: #c0392b;
 }
 
-#lifeCycle {
+#lifecycleDiagram {
        flex: none;
        height: 118px;
        width: 100%;
        display: block;
 }
 
-.node {
+.lifecycleNode {
        fill: var(--bg);
        stroke: var(--line);
        stroke-width: 2;
        transition: fill .2s;
 }
 
-.nm {
+.lifecycleName {
        font-size: 11px;
        fill: var(--text);
        text-anchor: middle;
 }
 
-.ct {
+.lifecycleCount {
        font-size: 15px;
        font-weight: 700;
        fill: var(--text);
        text-anchor: middle;
 }
 
-.arr {
+.lifecycleArrow {
        fill: none;
        stroke: #4b5366;
        stroke-width: 2;
-       marker-end: url(#ah);
+       marker-end: url(#lifecycle-arrow-marker);
 }
 
-.arr.on {
+.lifecycleArrow.active {
        stroke: var(--accent);
        stroke-width: 3.5;
-       marker-end: url(#ahl);
+       marker-end: url(#lifecycle-active-arrow-marker);
 }
 
-.lbl {
+.lifecycleLabel {
        font-size: 10px;
        fill: #8b93a7;
 }
@@ -313,7 +475,6 @@ label {
        color: #fff;
        height: 19px;
 }
-
 
 #ganttChartWrap {
        overflow-x: auto;
@@ -347,38 +508,38 @@ label {
        font-size: 12px;
 }
 
-.pt {
+.processTable {
        width: 100%;
        border-collapse: collapse;
        font-size: 11px;
 }
 
-.pt th {
+.processTable th {
        position: sticky;
        top: 0;
        background: var(--card);
        text-align: left;
 }
 
-.pt td,
-.pt th {
+.processTable td,
+.processTable th {
        padding: 2px 3px;
        white-space: nowrap;
 }
 
-.pt tbody tr {
+.processTable tbody tr {
        cursor: pointer;
 }
 
-.pt tbody tr:hover {
+.processTable tbody tr:hover {
        background: #fff1;
 }
 
-.pt tr.sel {
+.processTable tr.selected {
        outline: 1px solid var(--accent);
 }
 
-.pt tr.RUNNING {
+.processTable tr.RUNNING {
        background: #2e9e5b33;
 }
 
@@ -388,35 +549,56 @@ label {
        align-self: center;
 }
 
-.ll {
+.kernelLogEntry {
        padding: 1px 3px;
        border-radius: 4px;
        cursor: pointer;
 }
 
-.ll:hover {
+.kernelLogEntry:hover {
        background: #fff1;
 }
 
-.ll.sel {
+.kernelLogEntry.selected {
        background: var(--accent);
        color: #fff;
 }
 
-.ll.dispatch {
+.kernelLogEntry.dispatch {
        font-weight: 600;
 }
 
 
 #controls {
        grid-column: 1 / -1;
+       display: grid;
+       grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+       justify-content: center;
+       height: 68px;
+       gap: 8px;
+       padding: 6px 10px;
+       background: var(--bg);
+}
+
+.controlsMain {
+       grid-column: 2;
        display: flex;
        justify-content: center;
+       align-items: center;
        gap: 8px;
-       padding: 6px;
-       background: var(--card);
-       border: 1px solid var(--line);
-       border-radius: 8px;
+       justify-self: center;
+}
+
+.controlsSide {
+       display: flex;
+       align-items: center;
+       gap: 10px;
+}
+
+.controlsSide.right {
+       grid-column: 3;
+       justify-content: flex-end;
+       justify-self: end;
 }
 
 #controls button {
@@ -426,14 +608,6 @@ label {
 
 #playBtn {
        min-width: 100px;
-}
-
-.dot {
-       display: inline-block;
-       width: 8px;
-       height: 8px;
-       border-radius: 50%;
-       margin-right: 4px;
 }
 
 #compare {
@@ -451,25 +625,406 @@ label {
 #comparisonGrid {
        flex: 1;
        min-height: 0;
-       display: grid;
-       grid-template-columns: repeat(2, 1fr);
+       display: flex;
+       flex-direction: column;
        gap: 8px;
        padding: 8px;
-       align-content: start;
+       overflow: auto;
 }
 
-#comparisonGrid .card {
+.comparisonMetrics {
        display: flex;
        flex-direction: column;
        gap: 6px;
 }
 
-#comparisonGrid canvas {
-       height: 130px;
+.comparisonMetrics h3,
+.comparisonMetrics p,
+.comparisonMetric h4 {
+       margin: 0;
+}
+
+.comparisonMetrics p {
+       font-size: 12px;
+}
+
+.comparisonMetricGrid {
+       display: grid;
+       grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+       gap: 8px;
+}
+
+.comparisonMetric {
+       display: flex;
+       flex-direction: column;
+       gap: 7px;
+       min-height: 250px;
+       min-width: 0;
+}
+
+.vBars {
+       display: flex;
+       align-items: stretch;
+       justify-content: space-around;
+       gap: 8px;
+       height: 190px;
+       padding: 6px 4px 0;
+       border-bottom: 1px solid var(--line);
+}
+
+.vBar {
+       display: grid;
+       flex: 1;
+       grid-template-rows: auto minmax(0, 1fr) auto;
+       align-items: end;
+       gap: 4px;
+       min-width: 0;
+       text-align: center;
+       font-size: 11px;
+}
+
+.vBarTrack {
+       display: flex;
+       align-items: flex-end;
+       justify-content: center;
        width: 100%;
+       height: 100%;
+       min-height: 100px;
+       background: transparent;
+}
+
+.vBarFill {
+       display: block;
+       width: 68%;
+       min-height: 2px;
+       transition: height .25s ease;
+}
+
+.vBarLabel {
+       overflow-wrap: anywhere;
+}
+
+.comparisonMetric h4,
+.comparisonMetrics p,
+.comparisonChartGrid h4 {
+       overflow-wrap: anywhere;
+}
+
+.comparisonBarRow {
+       display: grid;
+       grid-template-columns: minmax(82px, 120px) minmax(60px, 1fr) 64px;
+       align-items: center;
+       gap: 7px;
+       font-size: 12px;
+}
+
+.comparisonBarLabel {
+       overflow: hidden;
+       text-overflow: ellipsis;
+       white-space: nowrap;
+}
+
+.comparisonBarTrack {
+       height: 15px;
+       overflow: hidden;
+       border-radius: 8px;
+       background: transparent;
+}
+
+.comparisonBar {
+       display: block;
+       height: 100%;
+       border-radius: inherit;
+}
+
+.comparisonBarValue {
+       text-align: right;
+}
+
+.comparisonCharts {
+       display: flex;
+       flex-direction: column;
+       gap: 6px;
+}
+
+.comparisonCharts h3,
+.comparisonChartGrid h4 {
+       margin: 0;
+}
+
+.comparisonChartGrid {
+       display: grid;
+       grid-template-columns: repeat(2, minmax(0, 1fr));
+       gap: 8px;
+}
+
+.comparisonChartGrid .card {
+       display: flex;
+       flex-direction: column;
+       gap: 6px;
+}
+
+.comparisonChartGrid canvas {
+       display: block;
+       height: 130px;
+       max-width: none;
+}
+
+.comparisonTimelineViewport {
+       width: 100%;
+       overflow-x: auto;
+       overflow-y: hidden;
+}
+
+@media (max-width: 700px) {
+       .comparisonChartGrid {
+              grid-template-columns: minmax(0, 1fr);
+       }
 }
 
 .best {
        color: #5ee08a;
        font-weight: 700;
+}
+
+body.simple {
+       height: auto;
+       min-height: 100vh;
+       overflow: auto;
+       font-size: 14px;
+}
+
+body.simple .topbar {
+       position: sticky;
+       top: 0;
+       z-index: 40;
+}
+
+body.simple #comparisonGrid {
+       width: 100%;
+       max-width: 1100px;
+       margin: 0 auto;
+}
+
+body.simple #compare {
+       min-height: 100vh;
+}
+
+body.simple #main {
+       display: flex;
+       flex-direction: column;
+       gap: 20px;
+       width: 100%;
+       max-width: 1100px;
+       margin: 0 auto;
+       padding: 20px 16px 100px;
+}
+
+body.simple .card {
+       padding: 14px 18px;
+       border-radius: 10px;
+}
+
+body.simple .card h3 {
+       font-size: 15px;
+       margin-bottom: 10px;
+}
+
+body.simple #generator {
+       width: auto;
+       gap: 12px;
+}
+
+body.simple .processInputTable {
+       flex-direction: row;
+       flex-wrap: wrap;
+       align-items: flex-end;
+       gap: 12px 20px;
+}
+
+body.simple .processInputTable label {
+       flex-direction: column;
+       align-items: flex-start;
+       gap: 4px;
+}
+
+body.simple .processInputTable input[type=number] {
+       width: 90px;
+}
+
+body.simple .processInputTable select {
+       width: 160px;
+}
+
+body.simple .processInputTable .range input {
+       width: 70px;
+}
+
+body.simple .simpleOnly {
+       display: block;
+}
+
+body.simple #processCustomization {
+       flex: none;
+       max-height: 300px;
+}
+
+body.simple #center,
+body.simple #rightSide {
+       flex: none;
+       gap: 20px;
+}
+
+body.simple #center>section:first-child {
+       order: 1;
+}
+
+/* Gantt chart */
+body.simple .row {
+       display: contents;
+}
+
+/* lets CPU and state diagram be ordered separately */
+body.simple .row>.card {
+       flex: none !important;
+}
+
+body.simple .row>.card:first-child {
+       order: 2;
+}
+
+/* CPU */
+body.simple .queues {
+       order: 3;
+}
+
+body.simple #center>.changeSize {
+       order: 4;
+}
+
+/* results table */
+body.simple .row>.card:last-child {
+       order: 5;
+}
+
+/* state diagram */
+body.simple #ganttChartInner,
+body.simple #ganttBlock {
+       height: 96px;
+}
+
+body.simple #lifecycleDiagram {
+       height: 170px;
+}
+
+body.simple .miniBlocks {
+       max-height: 72px;
+}
+
+body.simple .changeSize {
+       flex: none;
+}
+
+body.simple .scrollable {
+       flex: none;
+       max-height: 340px;
+}
+
+body.simple .metrics {
+       gap: 22px;
+       font-size: 14px;
+}
+
+body.simple .processTable,
+body.simple #processCustomization table {
+       font-size: 13px;
+}
+
+body.simple #rightSide {
+       display: grid;
+       grid-template-columns: minmax(0, 1fr);
+       align-items: stretch;
+}
+
+body.simple #rightSide>.card {
+       width: 100%;
+}
+
+body.simple #rightSide .changeSize {
+       min-height: 260px;
+}
+
+body.simple #rightSide #log {
+       flex: 1;
+       min-height: 180px;
+       max-height: min(45vh, 360px);
+}
+
+/* the controls stay at the bottom of the screen while the page scrolls */
+body.simple #controls {
+       position: fixed;
+       left: 0;
+       right: 0;
+       bottom: 0;
+       z-index: 50;
+       border-radius: 0;
+       border-width: 1px 0 0;
+       padding: 10px 16px;
+}
+
+@media (max-width: 800px) {
+       #main.generator-hidden {
+              grid-template-columns: minmax(0, 1fr) 260px;
+       }
+
+       .topbar {
+              grid-template-columns: minmax(0, 1fr) auto;
+              height: auto;
+              min-height: 88px;
+       }
+
+       .projectIcon {
+              width: 76px;
+              height: 76px;
+       }
+
+       .topCenter {
+              grid-column: 1 / -1;
+              grid-row: 2;
+              justify-self: center;
+       }
+
+       .topRight {
+              grid-column: 2;
+              grid-row: 1;
+              width: auto;
+       }
+
+       .topLeft {
+              grid-column: 1;
+              grid-row: 1;
+       }
+
+       #controls {
+              height: auto;
+              min-height: 68px;
+              grid-template-columns: minmax(0, 1fr);
+       }
+
+       .controlsMain {
+              grid-column: 1;
+              grid-row: 1;
+              flex-wrap: wrap;
+       }
+
+       .controlsSide.right {
+              grid-column: 1;
+              grid-row: 2;
+       }
+}
+
+@media (prefers-reduced-motion: reduce) {
+       .vBarFill {
+              transition: none;
+       }
 }

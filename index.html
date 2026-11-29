@@ -8,51 +8,67 @@
     <link rel="stylesheet" href="style.css" />
 </head>
 
-<body>
+<body class="simple">
     <header class="topbar">
-        <h1 id="title" data-t="title">TalyerOS</h1>
-        <label>Algorithm <select id="algorithm"></select></label>
-        <label id="quantumWrap">Quantum <input id="quantum" type="number" min="1" value="2"></label>
-        <label>Speed <select id="speed">
-            <option value="2">0.25x</option>
-            <option value="4">0.50x</option>
-            <option value="6">0.75x</option>
-            <option value="8" selected>1.00x</option>
-            <option value="16">2.00x</option>
-            <option value="24">3.00x</option>
-            <option value="32">4.00x</option>
-            <option value="48">6.00x</option>
-            <option value="64">8.00x</option>
-            <option value="80">10.00x</option>
-        </select></label>
-        <button id="resetBtn">Reset</button>
-        <button id="compareBtn">Compare Algorithms</button>
-        <button id="viewBtn" title="Switch between OS view and Story View">Story View</button>
+        <div class="topLeft">
+            <button id="generatorHideShowBtn" class="menuBtn" title="Hide process generator"><img class="toolbarIcon" src="images/menu.png" alt=""></button>
+            <img class="projectIcon" src="images/projectLogo.png" alt="TalyerOS" />
+            <h1 id="title" data-t="title">TalyerOS</h1>
+        </div>
+        <div class="topCenter">
+            <label><span data-t="algorithm">Algorithm</span><select id="algorithm"></select></label>
+            <label id="quantumWrap" data-title-t="quantumTitle"
+                title="Time slice for Round Robin. Also used by Compare Algorithms."><span
+                    data-t="quantum">Quantum</span><input id="quantum" type="number" min="1" value="2"></label>
+        </div>
+        <div class="topRight">
+            <button id="themeBtn" class="iconBtn themeToggleBtn" type="button" title="Switch to dark theme"
+                aria-label="Switch to dark theme"><img id="themeIcon" class="toolbarIcon" src="images/darkModeIcon.png"
+                    alt=""></button>
+            <button id="layoutBtn" type="button" title="Switch to Full View (V)" aria-label="Switch to Full View">Full
+                View</button>
+            <button id="viewBtn" title="Switch between OS view and Story View (X)">Story View</button>
+        </div>
     </header>
 
+
+
     <div id="main">
-        <aside id="generator" class="card">
+        <aside id="generator">
+            <div id="projectDescriptionPanel">
+                <h1 data-t="projectTitle">CPU Scheduling</h1>
+                <p data-t="projectDescription">See how the Operating System decides which process runs on the CPU.
+                    Simulate First-Come, First-Served, Shortest Job First, Round Robin, and Priority in real time.</p>
+            </div>
             <div class="generatorHeader">
-                <button id="generatorHideShowBtn" title="Hide process generator">◀</button>
-                <h3>Generate Processes</h3>
+                <h3 data-t="generatorTitle">Generate Processes</h3>
             </div>
             <div class="processInputTable">
-                <label>Number of Proceses <input id="amountOfProcesses" type="number" min="1" value="5"></label>
-                <label>Workload Preset
+                <label><span data-t="processCount">Number of Processes</span><input id="amountOfProcesses" type="number"
+                        min="1" value="5"></label>
+                <label><span data-t="workloadPreset">Workload Preset</span>
                     <select id="workLoadSet">
-                        <option value="cpuonly" selected>CPU Only</option>
-                        <option value="cpu">CPU Heavy</option>
-                        <option value="balanced">Balanced</option>
-                        <option value="io">I/O Heavy</option>
+                        <option value="cpuonly" data-workload="cpuonly" selected>CPU Only</option>
+                        <option value="cpu" data-workload="cpu">CPU Heavy</option>
+                        <option value="balanced" data-workload="balanced">Balanced</option>
+                        <option value="io" data-workload="io">I/O Heavy</option>
                     </select>
                 </label>
-                <label>Arrival Range <input id="arrivalRange" type="number" min="0" value="6"></label>
-                <label>Burst Time Range <input id="burstRange" type="number" min="0" value="10"></label>
-                <button id="generateBtn">Generate Processes</button>
+                <label><span data-t="arrivalRange">Arrival Range</span><span class="range"><span
+                            data-t="min">Min:</span><input id="arrivalMin" type="number" min="0" value="0"
+                            data-title-t="arrivalMinTitle" title="Minimum arrival time"><span
+                            data-t="max">Max:</span><input id="arrivalMax" type="number" min="0" value="6"
+                            data-title-t="arrivalMaxTitle" title="Maximum arrival time"></span></label>
+                <label><span data-t="burstRange">Burst Time Range</span><span class="range"><span
+                            data-t="min">Min:</span><input id="burstMin" type="number" min="1" value="5"
+                            data-title-t="burstMinTitle" title="Minimum CPU burst time"><span
+                            data-t="max">Max:</span><input id="burstMax" type="number" min="1" value="10"
+                            data-title-t="burstMaxTitle" title="Maximum CPU burst time"></span></label>
+                <button id="generateBtn" data-t="generateButton">Generate Processes</button>
             </div>
             <div id="processCustomization" class="scrollable"></div>
         </aside>
-        
+
         <main id="center">
             <section class="card">
                 <h3><span data-t="gantt">Gantt Chart</span><span id="timeLabel" class="timeLabel"></span></h3>
@@ -68,7 +84,7 @@
                 </section>
                 <section class="card" style="flex:3">
                     <h3 data-t="states">Process State Diagram</h3>
-                    <svg id="lifeCycle" viewBox="0 0 640 140"></svg>
+                    <svg id="lifecycleDiagram" viewBox="0 0 640 140"></svg>
                 </section>
             </div>
             <div class="queues">
@@ -92,33 +108,58 @@
             </section>
         </main>
 
+        <!--hidden except for kernel log-->
         <aside id="rightSide">
-            <section class="card" >
-                <h3 data-t="check">PCB / TCB</h3>
-                <div id="checkPCB/TCB" class="description">Click a row in the Process table.</div>
+            <section class="card" id="pcbCard" hidden>
+                <h3 class="cardHead"><span data-t="check">PCB / TCB</span><button id="pcbCloseBtn" class="closeBtn"
+                        title="Close">✕</button></h3>
+                <div id="pcbDetails" class="description"></div>
             </section>
             <section class="card changeSize">
                 <h3><span data-t="log">Kernel Log</span></h3>
                 <div id="log" class="scrollable description"></div>
             </section>
-            <section class="card">
-                <h3 data-t="explain">Explanation</h3>
+            <section class="card" id="explanationCard" hidden>
+                <h3 class="cardHead"><span data-t="explain">Explanation</span><button id="explanationCloseBtn"
+                        class="closeBtn" title="Close">✕</button></h3>
                 <div id="explanation" class="description"></div>
             </section>
         </aside>
 
+        <!--control buttons-->
         <footer id="controls">
-            <button id="startBtn" title="Jump to the very start (1)">⏮ Start</button>
-            <button id="prevBtn" title="Go one step backward (Left arrow)">◀ Prev</button>
-            <button id="playBtn" title="Play / Pause (Space)">▶ Play</button>
-            <button id="nextBtn" title="Go one step forward (Right arrow)">Next ▶</button>
-            <button id="finishBtn" title="Run to the very end (0)">End ⏭</button>
+            <div class="controlsMain">
+                <button id="resetBtn">Reset</button>
+
+                <button id="startBtn" title="Jump to the very start (1)">⏮ Start</button>
+                <button id="prevBtn" title="Go one step backward (Left arrow)">◀ Prev</button>
+                <button id="playBtn" title="Play / Pause (Space)">▶ Play</button>
+                <button id="nextBtn" title="Go one step forward (Right arrow)">Next▶</button>
+                <button id="finishBtn" title="Run to the very end (0)">End ⏭</button>
+
+                <label><span>Speed</span>
+                    <select id="speed">
+                        <option value="1">0.25x</option>
+                        <option value="2">0.50x</option>
+                        <option value="4" selected>1.00x</option>
+                        <option value="8">2.00x</option>
+                        <option value="16">3.00x</option>
+                        <option value="24">4.00x</option>
+                        <option value="40">6.00x</option>
+                        <option value="56">8.00x</option>
+                        <option value="72">10.00x</option>
+                    </select>
+                </label>
+            </div>
+            <div class="controlsSide right">
+                <button id="compareBtn">Compare Algorithms</button>
+            </div>
         </footer>
     </div>
 
     <!-- comparison view -->
     <section id="compare" hidden>
-        <div class="topbar"> <button id="backBtn">Back to Simulation</button></div>
+        <div class="topbar"><button id="backBtn" data-t="backToSimulation">Back to Simulation</button></div>
         <div id="comparisonGrid"></div>
     </section>
 
@@ -132,4 +173,5 @@
     <script src="js/kernel.js"></script>
     <script src="js/ui.js"></script>
 </body>
+
 </html>

@@ -1,112 +1,166 @@
-// kernel.js - the simulation engine ("the kernel").
-// One call to tick() = one time unit. It never touches the screen, it only changes data.
-// The simulation is deterministic, so the Time Machine can rewind by resetting and replaying (goTo).
-
-class Simulator {
-  constructor(specs, algo, quantum) {
-    this.specs = specs; this.algo = algo; this.quantum = quantum;
+class SchedulingSimulator {
+  constructor(processSpecifications, schedulingAlgorithm, timeQuantum) {
+    this.processSpecifications = processSpecifications;
+    this.schedulingAlgorithm = schedulingAlgorithm;
+    this.timeQuantum = timeQuantum;
     this.reset();
   }
 
   reset() {
-    this.time = 0;
-    this.procs = this.specs.map(createPCB);
-    this.pending = [...this.procs].sort((a, b) => a.arrival - b.arrival || a.pid - b.pid); // not arrived yet
-    this.ready = [];          // READY queue
-    this.waiting = [];        // WAITING (doing I/O)
-    this.running = null;      // the process on the CPU
-    this.gantt = [];          // pid that ran at each time unit (-1 = idle)
-    this.log = [];            // kernel log (system calls)
-    this.decisions = [];      // every scheduling decision, for the "Why?" box
-    this.completed = [];      // finished processes, in the order they finished
-    this.ctxSwitches = 0; this.lastPid = -1; this.qLeft = 0; this.mode = 'IDLE';
-    this.done = this.procs.length === 0;
+    this.currentTime = 0;
+    this.processes = this.processSpecifications.map(createProcessControlBlock);
+    this.pendingProcesses = [...this.processes].sort((first, second) =>
+      first.arrivalTime - second.arrivalTime || first.pid - second.pid);
+    this.readyQueue = [];
+    this.blockedProcesses = [];
+    this.runningProcess = null;
+    this.ganttTimeline = [];
+    this.kernelLog = [];
+    this.schedulingDecisions = [];
+    this.completedProcesses = [];
+    this.contextSwitchCount = 0;
+    this.lastProcessId = -1;
+    this.remainingQuantum = 0;
+    this.cpuMode = 'IDLE';
+    this.kernelBusyThisTick = false;
+    this.isComplete = this.processes.length === 0;
   }
 
-  // Record a system call in the kernel log (the kernel is busy -> KERNEL MODE this tick)
-  sys(type, p, x) { this.log.push({ t: this.time, type, pid: p.pid, x }); this.kernelBusy = true; }
+  recordKernelEvent(type, process, details) {
+    this.kernelLog.push({
+      time: this.currentTime,
+      type,
+      processId: process.pid,
+      details
+    });
+    this.kernelBusyThisTick = true;
+  }
 
-  makeReady(p) { p.state = 'READY'; this.ready.push(p); }
+  enqueueReadyProcess(process) {
+    process.state = 'READY';
+    this.readyQueue.push(process);
+  }
 
-  tick() {
-    if (this.done) return;
-    const t = this.time;
-    this.kernelBusy = false;
+  advanceOneTimeUnit() {
+    if (this.isComplete) return;
 
-    // 1) NEW → READY: processes whose arrival time has come
-    while (this.pending.length && this.pending[0].arrival <= t) {
-      const p = this.pending.shift();
-      this.makeReady(p);
-      this.sys('create_process', p);
-      this.sys('create_thread', p, p.threads.length);
+    const currentTime = this.currentTime;
+    this.kernelBusyThisTick = false;
+
+    // new to ready.
+    while (this.pendingProcesses.length && this.pendingProcesses[0].arrivalTime <= currentTime) {
+      const process = this.pendingProcesses.shift();
+      this.enqueueReadyProcess(process);
+      this.recordKernelEvent('create_process', process);
+      this.recordKernelEvent('create_thread', process, process.threads.length);
     }
 
-    // 2) READY → RUNNING: if the CPU is free, ask the scheduling algorithm who goes next
-    if (!this.running && this.ready.length) {
-      const d = this.algo.pick(this.ready, { time: t, quantum: this.quantum });
-      const p = d.proc;
-      this.ready.splice(this.ready.indexOf(p), 1);
-      p.state = 'RUNNING';
-      if (p.firstRun < 0) p.firstRun = t;                                   // for response time
-      if (this.lastPid !== -1 && this.lastPid !== p.pid) this.ctxSwitches++; // context switch
-      this.lastPid = p.pid;
-      this.qLeft = this.quantum;
-      this.running = p;
-      this.decisions.push({ t, pid: p.pid, why: d.why });
-      this.sys('dispatch', p);
-      this.log[this.log.length - 1].d = this.decisions.length - 1;   // link this log line to its decision (for "Why?")
-    }
-
-    // 3) WAITING → READY: tick down I/O for processes that were already waiting
-    const still = [];
-    for (const p of this.waiting) {
-      if (--p.ioLeft <= 0) {
-        p.burstIdx++; p.burstLeft = p.bursts[p.burstIdx].len;   // next burst is always CPU
-        this.makeReady(p); this.sys('io_done', p);
-      } else still.push(p);
-    }
-    this.waiting = still;
-
-    // 4) Run the CPU for one time unit
-    const r = this.running;
-    if (r) {
-      this.gantt.push(r.pid);
-      r.burstLeft--; r.remaining--; this.qLeft--;
-      if (r.burstLeft <= 0) {
-        this.running = null;
-        r.burstIdx++;
-        if (r.burstIdx >= r.bursts.length) {                    // RUNNING → TERMINATED
-          r.state = 'TERMINATED'; r.finish = t + 1; this.sys('terminate', r); this.completed.push(r);
-        } else {                                                // RUNNING → WAITING (I/O request)
-          r.state = 'WAITING'; r.ioLeft = r.bursts[r.burstIdx].len;
-          this.waiting.push(r); this.sys('io_request', r);
-        }
-      } else if (this.algo.usesQuantum && this.qLeft <= 0) {
-        if (this.ready.length) {                                // quantum over: RUNNING → READY
-          this.running = null; this.makeReady(r); this.sys('yield', r);
-        } else this.qLeft = this.quantum;                       // nobody else waiting: keep going
+    // ready to running
+    if (!this.runningProcess && this.readyQueue.length) {
+      const decision = this.schedulingAlgorithm.selectNextProcess(
+        this.readyQueue,
+        { time: currentTime, quantum: this.timeQuantum }
+      );
+      const selectedProcess = decision.process;
+      this.readyQueue.splice(this.readyQueue.indexOf(selectedProcess), 1);
+      selectedProcess.state = 'RUNNING';
+      if (selectedProcess.firstRunTime < 0) selectedProcess.firstRunTime = currentTime;
+      if (this.lastProcessId !== -1 && this.lastProcessId !== selectedProcess.pid) {
+        this.contextSwitchCount++;
       }
-    } else this.gantt.push(-1);                                 // idle CPU
+      this.lastProcessId = selectedProcess.pid;
+      this.remainingQuantum = this.timeQuantum;
+      this.runningProcess = selectedProcess;
+      this.schedulingDecisions.push({
+        time: currentTime,
+        processId: selectedProcess.pid,
+        explainChoice: decision.explainChoice
+      });
+      this.recordKernelEvent('dispatch', selectedProcess);
+      this.kernelLog[this.kernelLog.length - 1].decisionIndex = this.schedulingDecisions.length - 1;
+    }
 
-    this.mode = this.kernelBusy ? 'KERNEL' : (r ? 'USER' : 'IDLE');
-    this.time++;
-    if (!this.pending.length && !this.ready.length && !this.waiting.length && !this.running) this.done = true;
+    // waiting to ready
+    const stillBlockedProcesses = [];
+    for (const process of this.blockedProcesses) {
+      if (--process.remainingIoTime <= 0) {
+        process.currentBurstIndex++;
+        process.remainingCpuBurst = process.burstSequence[process.currentBurstIndex].duration;
+        this.enqueueReadyProcess(process);
+        this.recordKernelEvent('io_done', process);
+      } else {
+        stillBlockedProcesses.push(process);
+      }
+    }
+    this.blockedProcesses = stillBlockedProcesses;
+
+    //run cpu
+    const runningProcess = this.runningProcess;
+    if (runningProcess) {
+      this.ganttTimeline.push(runningProcess.pid);
+      runningProcess.remainingCpuBurst--;
+      runningProcess.remainingCpuTime--;
+      this.remainingQuantum--;
+
+      if (runningProcess.remainingCpuBurst <= 0) {
+        this.runningProcess = null;
+        runningProcess.currentBurstIndex++;
+        if (runningProcess.currentBurstIndex >= runningProcess.burstSequence.length) {
+          runningProcess.state = 'TERMINATED';
+          runningProcess.finishTime = currentTime + 1;
+          this.recordKernelEvent('terminate', runningProcess);
+          this.completedProcesses.push(runningProcess);
+        } else {
+          runningProcess.state = 'WAITING';
+          runningProcess.remainingIoTime = runningProcess.burstSequence[runningProcess.currentBurstIndex].duration;
+          this.blockedProcesses.push(runningProcess);
+          this.recordKernelEvent('io_request', runningProcess);
+        }
+      } else if (this.schedulingAlgorithm.usesTimeQuantum && this.remainingQuantum <= 0) {
+        if (this.readyQueue.length) {
+          this.runningProcess = null;
+          this.enqueueReadyProcess(runningProcess);
+          this.recordKernelEvent('yield', runningProcess);
+        } else {
+          this.remainingQuantum = this.timeQuantum;
+        }
+      }
+    } else {
+      this.ganttTimeline.push(-1);
+    }
+
+    this.cpuMode = this.kernelBusyThisTick ? 'KERNEL' : (runningProcess ? 'USER' : 'IDLE');
+    this.currentTime++;
+    if (!this.pendingProcesses.length && !this.readyQueue.length &&
+        !this.blockedProcesses.length && !this.runningProcess) {
+      this.isComplete = true;
+    }
   }
 
-  // Time Machine: replay from the start until time t
-  goTo(t) { this.reset(); while (this.time < t && !this.done) this.tick(); }
+  rewindToTime(targetTime) {
+    this.reset();
+    while (this.currentTime < targetTime && !this.isComplete) {
+      this.advanceOneTimeUnit();
+    }
+  }
 
-  // Averages over finished processes
-  stats() {
-    const f = this.procs.filter(p => p.state === 'TERMINATED'), n = f.length || 1;
-    const avg = fn => f.reduce((a, p) => a + fn(p), 0) / n;
-    const busy = this.gantt.filter(x => x >= 0).length;
+  getStatistics() {
+    const finishedProcesses = this.processes.filter(process => process.state === 'TERMINATED');
+    const finishedProcessCount = finishedProcesses.length;
+    const average = getValue => finishedProcesses.reduce(
+      (total, process) => total + getValue(process), 0
+    ) / (finishedProcessCount || 1);
+    const busyTime = this.ganttTimeline.filter(processId => processId >= 0).length;
+
     return {
-      finished: f.length, total: this.procs.length,
-      wait: avg(p => p.finish - p.arrival - p.totalCpu - p.totalIo),
-      turnaround: avg(p => p.finish - p.arrival),
-      response: avg(p => p.firstRun - p.arrival),
-      ctx: this.ctxSwitches, util: this.time ? busy / this.time * 100 : 0
+      finishedProcessCount,
+      totalProcessCount: this.processes.length,
+      averageWaitingTime: average(process =>
+        process.finishTime - process.arrivalTime - process.totalCpuTime - process.totalIoTime),
+      averageTurnaroundTime: average(process => process.finishTime - process.arrivalTime),
+      averageResponseTime: average(process => process.firstRunTime - process.arrivalTime),
+      contextSwitchCount: this.contextSwitchCount,
+      cpuUtilization: this.currentTime ? busyTime / this.currentTime * 100 : 0
     };
   }
 }
