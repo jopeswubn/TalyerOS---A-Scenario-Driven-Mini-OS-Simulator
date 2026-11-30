@@ -1,4 +1,4 @@
-const PROCESS_STATES = ['NEW', 'READY', 'RUNNING', 'WAITING', 'TERMINATED'];
+const PROCESS_STATES = ['NEW', 'READY', 'RUNNING', 'WAITING', 'RESOURCE_WAITING', 'TERMINATED'];
 
 const SCHEDULING_ALGORITHMS = {};
 
@@ -24,6 +24,14 @@ function createProcessSpecification(
     ioDuration: randomInteger(2, 5),
     threads: randomInteger(1, 3),
     parent: processId % 4 === 0 ? processId - 1 : null
+  };
+}
+
+function cloneProcessSpecification(parentSpecification, childProcessId) {
+  return {
+    ...parentSpecification,
+    pid: childProcessId,
+    parent: parentSpecification.pid
   };
 }
 
@@ -67,10 +75,23 @@ function createProcessControlBlock(specification) {
     remainingIoTime: 0,
     firstRunTime: -1,
     finishTime: -1,
-    // tcb
+    addressSpace: {
+      program: { instructions: ['ADD AX, BX', 'PUSH AX', 'ADD AX, BX', 'POP R0'] },
+      heap: { sharedInstructionCount: 0 },
+      openFiles: ['workload.dat']
+    },
+    heldResources: [],
+    waitingForResource: null,
+    nextThreadIndex: 0,
     threads: Array.from({ length: specification.threads }, (_, threadIndex) => ({
       threadId: specification.pid * 10 + threadIndex + 1,
-      privateStack: `private stack #${threadIndex + 1}`
+      registers: {
+        programCounter: 0,
+        stackPointer: 4096,
+        general: { AX: 0, BX: 1, R0: 0, R1: 0 },
+        flags: { zero: 1, carry: 0, interrupt: 1 }
+      },
+      privateStack: []
     }))
   };
 }

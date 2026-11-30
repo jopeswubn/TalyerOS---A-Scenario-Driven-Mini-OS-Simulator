@@ -3,6 +3,7 @@
 const VIEW_TRANSLATIONS = {
   os: {
     formatProcessName: processId => `P${processId}`,
+    formatResourceName: resourceName => resourceName,
     title: 'TalyerOS',
     projectTitle: 'TalyerOS - CPU Scheduling',
     projectDescription: 'See how the Operating System decides which process runs on the CPU. Simulate First-Come, First-Served, Shortest Job First, Round Robin, and Priority in real time.',
@@ -36,7 +37,8 @@ const VIEW_TRANSLATIONS = {
     grid: 'Process Table', check: 'PCB / TCB', explain: 'Explanation', log: 'Kernel Log',
     burst: 'CPU burst', remaining: 'time remaining', shift: 'quantum', ctx: 'Context switches', thread: 'Thread',
     KERNEL: 'KERNEL MODE', USER: 'USER MODE', IDLE: 'IDLE', noProcess: 'no process running',
-    NEW: 'New', READY: 'Ready', RUNNING: 'Running', WAITING: 'Waiting (I/O)', TERMINATED: 'Terminated',
+    NEW: 'New', READY: 'Ready', RUNNING: 'Running', WAITING: 'Waiting (I/O)',
+    RESOURCE_WAITING: 'Waiting (Resource)', TERMINATED: 'Terminated',
     emptyQueue: 'empty', moreWord: 'more', earlierWord: 'earlier',
     showingFirst: 'showing the first', ofWord: 'of',
     selectProcess: 'Click a row in the table.',
@@ -52,7 +54,11 @@ const VIEW_TRANSLATIONS = {
       priority: 'priority', arrival: 'arrival', burst: 'Burst time', remaining: 'time remaining',
       ioBurstCount: 'I/O burst(s)', ioEach: 'I/O length', parent: 'Parent', none: 'none',
       pc: 'PC register', thread: 'Thread', privateStack: 'private stack', shared: 'Shared resources',
-      code: 'code', heap: 'heap', files: 'open files'
+      sp: 'SP register', registers: 'Registers', flags: 'Flags', code: 'code', heap: 'heap',
+      files: 'open files', sharedInstructions: 'shared instruction count', held: 'Locks held',
+      noLocks: 'none', modelNote: 'Toy CPU model: one simulated instruction runs per CPU time unit. PC is an instruction index, not a memory address.',
+      resourceNote: 'Threads in this process share code, heap, and file descriptors; each thread has its own registers and stack. A child starts with independent runtime and heap data.',
+      childNote: 'Create a child by cloning this process’s workload. Its runtime and memory start independently; the timeline resets.'
     },
     explanation: {
       create_process: 'A new process arrived, so the kernel built its PCB and put it in the ready queue.',
@@ -60,9 +66,17 @@ const VIEW_TRANSLATIONS = {
       io_request: 'Its CPU burst ended and the next burst is I/O, so it is blocked and the CPU is free again.',
       io_done: 'The I/O finished, so it leaves the blocked queue and returns to READY.',
       yield: 'Its time quantum ran out and others are waiting, so it goes to the back of the ready queue.',
-      terminate: 'All of its bursts are done, so the kernel frees its PCB and moves it to the completed queue.'
+      terminate: 'All of its bursts are done, so the kernel frees its PCB and moves it to the completed queue.',
+      resource_wait: 'The process requested a shared lock that another process holds, so it waits until the lock is released.',
+      resource_acquired: 'The requested shared lock was handed to this process, so it can return to the ready queue.',
+      resource_released: 'The process released a shared lock; a waiting process may now acquire it.',
+      deadlock_detected: 'The wait-for graph contains a cycle: every process in the cycle is waiting for a resource held by another.'
     },
-    arrows: { create_process: 'admit', dispatch: 'dispatch', yield: 'timeout', terminate: 'exit', io_request: 'wait for I/O', io_done: 'I/O done' },
+    arrows: {
+      create_process: 'admit', dispatch: 'dispatch', yield: 'timeout', terminate: 'exit',
+      io_request: 'wait for I/O', io_done: 'I/O done', resource_wait: 'wait for lock',
+      resource_acquired: 'lock acquired'
+    },
     kernelLogMessages: {
       create_process: 'create_process() → {n}',
       create_thread: 'create_thread() {x} for {n}',
@@ -70,8 +84,16 @@ const VIEW_TRANSLATIONS = {
       io_request: 'io_request(): {n} RUNNING → WAITING',
       io_done: 'I/O interrupt: {n} WAITING → READY',
       yield: 'yield(): {n} RUNNING → READY (quantum over)',
-      terminate: 'terminate_process(): {n} → TERMINATED'
+      terminate: 'terminate_process(): {n} → TERMINATED',
+      resource_acquired: '{n} acquired {x}',
+      resource_wait: '{n} waits for {x}',
+      resource_released: '{n} released {x}',
+      deadlock_detected: 'Deadlock detected: {x}'
     },
+    resourceWait: 'Waiting (Resource)', deadlockDemoButton: 'Load Deadlock Demo',
+    deadlockDemoTitle: 'Replaces the current workload with two processes arranged to deadlock.',
+    deadlockMessage: 'Deadlock detected: {cycle}. Release Lock A to hand it to a waiting process and resume.',
+    resolveDeadlockButton: 'Release Lock A', createChildButton: 'Create Child Process',
     compare: 'Compare Algorithms', backToSimulation: 'Back to Simulation',
     comparison: {
       title: 'Performance metrics', note: 'Bars are scaled within each metric; exact values are shown beside them.',
@@ -85,6 +107,7 @@ const VIEW_TRANSLATIONS = {
   },
   story: {
     formatProcessName: processId => `Car # ${processId}`,
+    formatResourceName: resourceName => resourceName.replace('Lock', 'Repair Bay'),
     title: 'TalyerOS - Car Repair Shop',
     projectTitle: 'TalyerOS - Car Repair Shop Scheduling',
     projectDescription: 'See how the service manager assigns cars to mechanics and repair bays. Compare first come, first served, shortest repair first, rotating mechanic shifts, and priority-based service.',
@@ -123,6 +146,7 @@ const VIEW_TRANSLATIONS = {
     KERNEL: 'MANAGER ASSIGNING WORK', USER: 'MECHANIC WORKING', IDLE: 'BAY AVAILABLE', noProcess: 'no car being repaired',
     NEW: 'Checked In', READY: 'In Waiting Lane', RUNNING: 'Being Repaired',
     WAITING: 'Waiting for New Parts',
+    RESOURCE_WAITING: 'Waiting for a Shared Resource',
     TERMINATED: 'Picked Up',
     emptyQueue: 'no cars here', moreWord: 'more', earlierWord: 'earlier jobs',
     showingFirst: 'showing the first', ofWord: 'of',
@@ -141,7 +165,13 @@ const VIEW_TRANSLATIONS = {
       priority: 'service urgency', arrival: 'check-in time', burst: 'Repair labor', remaining: 'labor remaining',
       ioBurstCount: 'new parts order(s)', ioEach: 'wait time for new parts', parent: 'Related work order', none: 'none',
       pc: 'Next repair step', thread: 'Mechanic task', privateStack: 'mechanic’s private notes',
-      shared: 'Shared shop resources', code: 'repair manual', heap: 'shop tools and resources', files: 'service records'
+      sp: 'Private stack position', registers: 'Task registers', flags: 'Status flags',
+      shared: 'Shared shop resources', code: 'repair manual', heap: 'shop tools and resources',
+      files: 'service records', sharedInstructions: 'shared work steps', held: 'Reserved resources',
+      noLocks: 'none',
+      modelNote: 'Toy work model: one simulated instruction runs per labor time unit. The next-step value is an instruction index, not a memory address.',
+      resourceNote: 'Mechanic tasks share the work order’s manual, ledger, and service records; each task has its own registers and private notes. A child work order gets independent progress and ledger data.',
+      childNote: 'Create a child work order by duplicating this job. Its progress and private resources start separately; the timeline resets.'
     },
     explanation: {
       create_process: 'A car checked in, so the service manager opened a work order and placed it in the service lane.',
@@ -149,9 +179,17 @@ const VIEW_TRANSLATIONS = {
       io_request: 'The mechanic ordered a part that is not in stock, so the car is waiting in the parts area and the bay is available.',
       io_done: 'The parts arrived, so the car leaves the parts area and returns to the service lane.',
       yield: 'The mechanic’s work slot ended while other cars were waiting, so this car returns to the end of the service lane.',
-      terminate: 'All repairs are complete, so the work order is closed and the car is picked up.'
+      terminate: 'All repairs are complete, so the work order is closed and the car is picked up.',
+      resource_wait: 'The work order needs a shared repair bay currently reserved by another car, so it waits.',
+      resource_acquired: 'The shared repair bay has been handed over, so this job can return to the service lane.',
+      resource_released: 'This work order released a shared repair bay for another waiting car.',
+      deadlock_detected: 'The resource waiting cycle is a lockup: each car is waiting for a repair bay reserved by another.'
     },
-    arrows: { create_process: 'check in', dispatch: 'assign to bay', yield: 'slot ended', terminate: 'repair done', io_request: 'needs new parts', io_done: 'new parts delivered' },
+    arrows: {
+      create_process: 'check in', dispatch: 'assign to bay', yield: 'slot ended', terminate: 'repair done',
+      io_request: 'needs new parts', io_done: 'new parts delivered', resource_wait: 'wait for bay',
+      resource_acquired: 'bay handed over'
+    },
     kernelLogMessages: {
       create_process: '{n} checked in; work order opened',
       create_thread: '{x} mechanic task(s) assigned to {n}',
@@ -159,8 +197,16 @@ const VIEW_TRANSLATIONS = {
       io_request: 'Parts ordered for {n}; moved to parts-waiting area',
       io_done: 'Parts delivered for {n}; returned to service lane',
       yield: 'Work slot ended: {n} returned to the service lane',
-      terminate: '{n} repairs finished; car is picked up'
+      terminate: '{n} repairs finished; car is picked up',
+      resource_acquired: '{n} reserved {x}',
+      resource_wait: '{n} waits for {x}',
+      resource_released: '{n} released {x}',
+      deadlock_detected: 'LOCKUP detected: {x}'
     },
+    resourceWait: 'Waiting for a Shared Resource', deadlockDemoButton: 'Load Lockup Demo',
+    deadlockDemoTitle: 'Replaces the current jobs with two work orders arranged to lock each other out.',
+    deadlockMessage: 'Lockup detected: {cycle}. Free a repair bay to let the waiting work continue.',
+    resolveDeadlockButton: 'Free a Repair Bay', createChildButton: 'Create Child Work Order',
     compare: 'Compare Dispatch Rules', backToSimulation: 'Back to Simulation',
     comparison: {
       title: 'Shop Performance', note: 'Bars are scaled per metric; exact values are shown above each bar.',

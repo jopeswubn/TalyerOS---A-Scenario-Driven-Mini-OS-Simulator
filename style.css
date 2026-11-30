@@ -319,6 +319,27 @@ label {
        flex-direction: column;
 }
 
+#rightSide > #pcbCard:not([hidden]),
+#rightSide > #explanationCard:not([hidden]) {
+       display: flex;
+       flex: 1 1 0;
+       flex-direction: column;
+       min-height: 0;
+}
+
+#rightSide > #pcbCard[hidden],
+#rightSide > #explanationCard[hidden] {
+       display: none;
+}
+
+#pcbDetails,
+#explanation {
+       flex: 1;
+       min-height: 0;
+       overflow-y: auto;
+       overscroll-behavior: contain;
+}
+
 .scrollable {
        overflow: auto;
        flex: 1;
@@ -416,7 +437,7 @@ label {
 
 #lifecycleDiagram {
        flex: none;
-       height: 118px;
+       height: 145px;
        width: 100%;
        display: block;
 }
@@ -475,6 +496,35 @@ label {
        font-size: 11px;
        color: #fff;
        height: 19px;
+}
+
+.secondaryButton {
+       width: 100%;
+       margin-top: 4px;
+       background: #596579;
+}
+
+.deadlockNotice {
+       display: flex;
+       align-items: center;
+       justify-content: space-between;
+       gap: 10px;
+       margin: 4px 0;
+       padding: 8px;
+       border: 1px solid #c0392b;
+       border-radius: 6px;
+       background: #c0392b22;
+       color: var(--text);
+}
+
+.deadlockNotice[hidden] {
+       display: none;
+}
+
+.deadlockNotice button {
+       width: auto;
+       flex: none;
+       margin: 0;
 }
 
 #ganttChartWrap {

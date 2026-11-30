@@ -19,7 +19,10 @@ let selectedLogElement = null;
 let ganttHistory = [];
 const TIME_UNIT_WIDTH = 26; //width of one time unit in the gantt chart
 const getProcessColor = processId => processId < 0 ? '#2b3140' : `hsl(${(processId * 47) % 360} 65% 45%)`;
-const PROCESS_STATE_COLORS = { NEW: '#6b7280', READY: '#b8901a', RUNNING: '#2e9e5b', WAITING: '#3a7bd5', TERMINATED: '#f0473a' };
+const PROCESS_STATE_COLORS = {
+  NEW: '#6b7280', READY: '#b8901a', RUNNING: '#2e9e5b',
+  WAITING: '#3a7bd5', RESOURCE_WAITING: '#9b59b6', TERMINATED: '#f0473a'
+};
 const formatDecimal = value => value.toFixed(1);
 const getTranslation = translationKey =>
   translations[translationKey] !== undefined ? translations[translationKey] : translations.controls[translationKey];
@@ -31,16 +34,20 @@ for (const algorithmKey in SCHEDULING_ALGORITHMS) {
   getElement('algorithm').add(option);
 }
 
-// 5-state diagram
+// Process state diagram
 const LIFECYCLE_NODE_COORDINATES = {
   NEW: [5, 42, 110, 36], READY: [165, 42, 110, 36], RUNNING: [365, 42, 110, 36],
-  TERMINATED: [525, 42, 110, 36], WAITING: [265, 100, 110, 36]
+  TERMINATED: [525, 42, 110, 36], WAITING: [265, 100, 110, 36],
+  RESOURCE_WAITING: [430, 100, 175, 36]
 };
 // arrow key
 const LIFECYCLE_TRANSITIONS = {
   create_process: ['M115,60H165', 140, 52, 'middle'], dispatch: ['M275,60H365', 320, 52, 'middle'],
   yield: ['M420,42C420,4 220,4 220,42', 320, 30, 'middle'], terminate: ['M475,60H525', 500, 52, 'middle'],
-  io_request: ['M420,78Q420,118 375,118', 432, 104, 'start'], io_done: ['M265,118Q220,118 220,78', 212, 104, 'end']
+  io_request: ['M395,78Q395,118 375,118', 400, 104, 'start'],
+  io_done: ['M265,118Q220,118 220,78', 212, 104, 'end'],
+  resource_wait: ['M455,78Q485,92 500,100', 505, 91, 'start'],
+  resource_acquired: ['M450,136C410,162 250,162 220,78', 340, 158, 'middle']
 };
 function buildProcessStateDiagram() {
   const createArrowMarker = (markerId, fillColor) =>
@@ -111,6 +118,32 @@ function renderProcessSpecifications() {
     ).join('') + '</table>';
 }
 
+function loadDeadlockDemo() {
+  processSpecifications = [
+    { pid: 1, arrival: 0, cpu: 8, priority: 1, ioBurstCount: 0, ioDuration: 1, threads: 1, parent: null },
+    { pid: 2, arrival: 0, cpu: 8, priority: 2, ioBurstCount: 0, ioDuration: 1, threads: 1, parent: null }
+  ];
+  getElement('amountOfProcesses').value = processSpecifications.length;
+  getElement('workLoadSet').value = 'cpuonly';
+  renderProcessSpecifications();
+  rebuildSimulation();
+  simulator.triggerDeadlockDemo();
+  renderSimulation();
+}
+
+function createSelectedProcessChild() {
+  const parentSpecification = processSpecifications.find(specification => specification.pid === selectedProcessId);
+  if (!parentSpecification || simulator.isDeadlockDemo) return;
+  const childProcessId = Math.max(...processSpecifications.map(specification => specification.pid)) + 1;
+  processSpecifications.push(cloneProcessSpecification(parentSpecification, childProcessId));
+  getElement('amountOfProcesses').value = processSpecifications.length;
+  renderProcessSpecifications();
+  rebuildSimulation();
+  selectedProcessId = childProcessId;
+  processCardIsOpen = true;
+  renderSimulation();
+}
+
 // when the user edits a value, this update the process table and restart the simulation
 getElement('processCustomization').addEventListener('change', inputEvent => {
   const editedInput = inputEvent.target;
@@ -161,6 +194,11 @@ function runToCompletion() {
 }
 
 getElement('generateBtn').onclick = generateProcesses;
+getElement('deadlockDemoBtn').onclick = loadDeadlockDemo;
+getElement('createChildBtn').onclick = createSelectedProcessChild;
+getElement('resolveDeadlockBtn').onclick = () => {
+  if (simulator.releaseSharedResource('Lock A')) renderSimulation();
+};
 getElement('algorithm').onchange = getElement('quantum').onchange = rebuildSimulation;
 getElement('resetBtn').onclick = rebuildSimulation;
 getElement('playBtn').onclick = () => {                                  // play / pause
@@ -369,7 +407,7 @@ function renderSimulation(followCurrentTime = false) {
     option.textContent = translations.workloads[option.dataset.workload];
   });
 
-  getElement('quantumWrap').title = translations.quantumTooltip;
+  getElement('quantumWrap').title = translations.quantumTitle;
   getElement('viewBtn').textContent = currentView === 'os' ? translations.storyView : translations.osView;
   getElement('viewBtn').setAttribute('aria-label', getElement('viewBtn').textContent);
   getElement('generatorHideShowBtn').title = getElement('generator').classList.contains('collapsed')
@@ -380,6 +418,16 @@ function renderSimulation(followCurrentTime = false) {
   getElement('layoutBtn').title = `Switch to ${switchToFullView ? 'Full' : 'Simple'} View (V)`;
   getElement('layoutBtn').setAttribute('aria-label', getElement('layoutBtn').title);
   getElement('playBtn').textContent = playbackTimer || completionChunkTimer ? '⏸ Pause' : '▶ Play';
+  getElement('compareBtn').disabled = simulation.isDeadlockDemo;
+  getElement('createChildBtn').disabled = !simulation.processes.some(process => process.pid === selectedProcessId) ||
+    simulation.isDeadlockDemo;
+  getElement('createChildBtn').title = translations.inspector.childNote;
+  getElement('deadlockNotice').hidden = !simulation.deadlockCycle;
+  if (simulation.deadlockCycle) {
+    const cycleNames = simulation.deadlockCycle.map(processId => translations.formatProcessName(processId));
+    getElement('deadlockMessage').textContent =
+      translations.deadlockMessage.replace('{cycle}', cycleNames.join(' → '));
+  }
 
   getElement('cpuBlock').innerHTML = runningProcess
     ? `<div class="big" style="background:${getProcessColor(runningProcess.pid)}">${translations.formatProcessName(runningProcess.pid)}</div><div>${translations.burst}: <b>${runningProcess.remainingCpuBurst}</b> (${translations.remaining}: <b>${runningProcess.remainingCpuTime}</b>)${simulation.schedulingAlgorithm.usesTimeQuantum ? `<br>${translations.shift}: <b>${simulation.remainingQuantum}</b>` : ''}</div>`
@@ -441,6 +489,17 @@ function renderSimulation(followCurrentTime = false) {
     )
   );
   renderQueue(
+    'resourceWait',
+    simulation.resourceWaitQueue.length,
+    renderProcessChips(
+      simulation.resourceWaitQueue.slice(0, visibleQueueCapacity),
+      process => `(${translations.formatResourceName(process.waitingForResource)})`
+    ) + renderOverflowLabel(
+      simulation.resourceWaitQueue.length,
+      `+${simulation.resourceWaitQueue.length - visibleQueueCapacity} ${translations.moreWord}`
+    )
+  );
+  renderQueue(
     'done',
     simulation.completedProcesses.length,
     renderOverflowLabel(
@@ -497,17 +556,34 @@ function renderSimulation(followCurrentTime = false) {
   getElement('pcbDetails').innerHTML = selectedProcess
     ? `<b>${translations.formatProcessName(selectedProcess.pid)}</b> · ${translations[selectedProcess.state]} · ${inspectorLabels.priority} ${selectedProcess.priority} · ${inspectorLabels.arrival} ${selectedProcess.arrivalTime}<br>
     ${inspectorLabels.burst} ${selectedProcess.totalCpuTime} (${inspectorLabels.remaining} ${selectedProcess.remainingCpuTime}) · ${inspectorLabels.ioBurstCount} ${selectedProcess.ioBurstCount}${selectedProcess.ioBurstCount ? `, ${inspectorLabels.ioEach} ${selectedProcess.totalIoTime / selectedProcess.ioBurstCount}` : ''}<br>
-    ${inspectorLabels.parent}: ${selectedProcess.parent ? translations.formatProcessName(selectedProcess.parent) : inspectorLabels.none} · ${inspectorLabels.pc}: ${selectedProcess.totalCpuTime - selectedProcess.remainingCpuTime}<br>
-    ${selectedProcess.threads.map(thread => `${inspectorLabels.thread} ${thread.threadId}: ${translations[selectedProcess.state]}, ${inspectorLabels.privateStack} ${thread.privateStack}`).join('<br>')}<br>
-    <i>${inspectorLabels.shared}: ${inspectorLabels.code}, ${inspectorLabels.heap}, ${inspectorLabels.files}</i>`
+    ${inspectorLabels.parent}: ${selectedProcess.parent ? translations.formatProcessName(selectedProcess.parent) : inspectorLabels.none}<br>
+    <small>${inspectorLabels.modelNote}</small><br>
+    <b>${inspectorLabels.shared}:</b> ${inspectorLabels.code}: ${selectedProcess.addressSpace.program.instructions.join(' → ')} · ${inspectorLabels.heap}: ${inspectorLabels.sharedInstructions} ${selectedProcess.addressSpace.heap.sharedInstructionCount} · ${inspectorLabels.files}: ${selectedProcess.addressSpace.openFiles.join(', ')}<br>
+    ${inspectorLabels.held}: ${selectedProcess.heldResources.length
+      ? selectedProcess.heldResources.map(translations.formatResourceName).join(', ')
+      : inspectorLabels.noLocks}<br>
+    ${selectedProcess.threads.map(thread => {
+      const registers = thread.registers;
+      const generalRegisters = Object.entries(registers.general).map(([name, value]) => `${name}=${value}`).join(' ');
+      const statusFlags = Object.entries(registers.flags).map(([name, value]) => `${name}=${value}`).join(' ');
+      const stackContents = thread.privateStack.length ? thread.privateStack.join(', ') : '[empty]';
+      return `<b>${inspectorLabels.thread} ${thread.threadId}</b>: ${translations[selectedProcess.state]} · ${inspectorLabels.pc} ${registers.programCounter} · ${inspectorLabels.sp} ${registers.stackPointer}<br>
+        ${inspectorLabels.registers}: ${generalRegisters} · ${inspectorLabels.flags}: ${statusFlags}<br>
+        ${inspectorLabels.privateStack}: ${stackContents}`;
+    }).join('<br>')}<br><small>${inspectorLabels.resourceNote}</small>`
     : translations.selectProcess;
   getElement('pcbCard').hidden = !processCardIsOpen;
 
   const kernelLog = simulation.kernelLog;
-  const formatKernelLogEntry = entry =>
-    translations.kernelLogMessages[entry.type]
+  const formatKernelLogEntry = entry => {
+    const rawDetails = entry.details === undefined ? '' : String(entry.details);
+    const details = entry.type === 'deadlock_detected'
+      ? rawDetails.split(' → ').map(processId => translations.formatProcessName(+processId)).join(' → ')
+      : translations.formatResourceName(rawDetails);
+    return translations.kernelLogMessages[entry.type]
       .replace('{n}', translations.formatProcessName(entry.processId))
-      .replace('{x}', entry.details);
+      .replace('{x}', details);
+  };
   const logBox = getElement('log');
   const shouldRebuildLog = renderedLogSource !== kernelLog ||
     renderedLogEntryCount > kernelLog.length ||
