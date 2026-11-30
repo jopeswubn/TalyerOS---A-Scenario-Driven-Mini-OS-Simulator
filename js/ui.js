@@ -556,6 +556,11 @@ function renderSimulation(followCurrentTime = false) {
 
 
 // ===== compare =====
+getElement('backBtn').onclick = () => {
+  getElement('compare').hidden = true;
+  getElement('main').hidden = false;
+};
+
 getElement('compareBtn').onclick = async () => {
   pausePlayback(); getElement('main').hidden = true; getElement('compare').hidden = false;
   const comparisonContainer = getElement('comparisonGrid');
