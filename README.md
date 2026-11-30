@@ -2,6 +2,10 @@
 
 A browser-based CPU scheduling simulator that demonstrates processes, threads, kernel events, and scheduling algorithms. Switch between operating-system terminology and a car-repair-shop story, step through a workload, inspect process/thread details, and compare scheduling metrics.
 
+The PCB/TCB inspector includes a toy instruction/register model, process-shared code/heap/file descriptors, per-thread stacks, a child-process workload clone action, and a lock-based deadlock demonstration with cycle detection and recovery. These are educational simulations, not emulations of a real CPU or operating system.
+
+Each CPU time unit advances one instruction from a small repeating instruction set; the displayed PC is an instruction index, not a physical memory address. A child copies its parent’s workload settings, but starts with independent registers, stack, and address-space data rather than taking a live process snapshot. The deadlock demo deliberately stages two processes holding and requesting each other’s locks; ordinary generated workloads do not spontaneously deadlock.
+
 ## How to Run
 
 Open `index.html` in a web browser. The project uses plain HTML, CSS, and JavaScript. No build step or package installation is required.

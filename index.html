@@ -65,6 +65,8 @@
                             data-t="max">Max:</span><input id="burstMax" type="number" min="1" value="10"
                             data-title-t="burstMaxTitle" title="Maximum CPU burst time"></span></label>
                 <button id="generateBtn" data-t="generateButton">Generate Processes</button>
+                <button id="deadlockDemoBtn" class="secondaryButton" data-t="deadlockDemoButton"
+                    data-title-t="deadlockDemoTitle">Load Deadlock Demo</button>
             </div>
             <div id="processCustomization" class="scrollable"></div>
         </aside>
@@ -84,7 +86,7 @@
                 </section>
                 <section class="card" style="flex:3">
                     <h3 data-t="states">Process State Diagram</h3>
-                    <svg id="lifecycleDiagram" viewBox="0 0 640 140"></svg>
+                    <svg id="lifecycleDiagram" viewBox="0 0 640 170"></svg>
                 </section>
             </div>
             <div class="queues">
@@ -97,12 +99,21 @@
                     <div id="blockedQueue" class="miniBlocks"></div>
                 </section>
                 <section class="card">
+                    <h3><span data-t="resourceWait">Resource Wait</span> <small id="resourceWaitProcessesNumber"></small></h3>
+                    <div id="resourceWaitQueue" class="miniBlocks"></div>
+                </section>
+                <section class="card">
                     <h3><span data-t="done">Completed </span> <small id="doneProcessesNumber"></small></h3>
                     <div id="doneQueue" class="miniBlocks"></div>
                 </section>
             </div>
             <section class="card changeSize">
                 <h3 data-t="grid">Process Table</h3>
+                <div id="deadlockNotice" class="deadlockNotice" hidden>
+                    <span id="deadlockMessage"></span>
+                    <button id="resolveDeadlockBtn" class="secondaryButton" data-t="resolveDeadlockButton">
+                        Release Lock A</button>
+                </div>
                 <div id="metrics" class="metrics"></div>
                 <div id="processTable" class="scrollable"></div>
             </section>
@@ -114,6 +125,7 @@
                 <h3 class="cardHead"><span data-t="check">PCB / TCB</span><button id="pcbCloseBtn" class="closeBtn"
                         title="Close">✕</button></h3>
                 <div id="pcbDetails" class="description"></div>
+                <button id="createChildBtn" class="secondaryButton" data-t="createChildButton">Create Child Process</button>
             </section>
             <section class="card changeSize">
                 <h3><span data-t="log">Kernel Log</span></h3>
