@@ -32,7 +32,7 @@ const VIEW_TRANSLATIONS = {
     },
     storyView: 'Story View', osView: 'OS View',
     gantt: 'Gantt Chart', cpu: 'CPU', states: 'Process State Diagram',
-    ready: 'Ready Queue', blocked: 'I/O (Blocked) Queue', done: 'Completed',
+    ready: 'Ready Queue', blocked: 'I/O (Blocked)', done: 'Completed',
     grid: 'Process Table', check: 'PCB / TCB', explain: 'Explanation', log: 'Kernel Log',
     burst: 'CPU burst', remaining: 'time remaining', shift: 'quantum', ctx: 'Context switches', thread: 'Thread',
     KERNEL: 'KERNEL MODE', USER: 'USER MODE', IDLE: 'IDLE', noProcess: 'no process running',
@@ -88,16 +88,16 @@ const VIEW_TRANSLATIONS = {
     title: 'TalyerOS - Car Repair Shop',
     projectTitle: 'TalyerOS - Car Repair Shop Scheduling',
     projectDescription: 'See how the service manager assigns cars to mechanics and repair bays. Compare first come, first served, shortest repair first, rotating mechanic shifts, and priority-based service.',
-    algorithm: 'Dispatch Rule', quantum: 'Work Slot', quantumTitle: 'A mechanic’s work slot for rotating-shift scheduling.',
+    algorithm: 'Dispatch Rule', quantum: 'Mechanic’s shift', quantumTitle: 'A mechanic’s shift time for rotating-shift scheduling.',
     generatorTitle: 'Check In Cars', processCount: 'Number of Cars', workloadPreset: 'Repair Job Mix',
-    workloads: { cpuonly: 'No Parts Waits', cpu: 'Labor-Heavy', balanced: 'Mixed Jobs', io: 'New Parts-Wait-Heavy' },
+    workloads: { cpuonly: 'No New Parts Waits', cpu: 'Labor-Heavy', balanced: 'Mixed Jobs', io: 'New Parts-Wait-Heavy' },
     arrivalRange: 'Check-In Time Range', burstRange: 'Repair-Labor Time Range', min: 'Min:', max: 'Max:',
     arrivalMinTitle: 'Earliest car check-in time', arrivalMaxTitle: 'Latest car check-in time',
     burstMinTitle: 'Minimum repair-labor time', burstMaxTitle: 'Maximum repair-labor time',
     generateButton: 'Check In Cars',
     specHeaders: {
       pid: 'Car #', arrival: 'Check-In', cpu: 'Repair Labor', priority: 'Urgency',
-      ioBurstCount: 'Parts Orders', ioDuration: 'Supplier Wait',
+      ioBurstCount: 'New Parts Orders', ioDuration: 'Wait time for new parts',
       ioTitle: 'Number of parts orders for the repair', ioDurationTitle: 'Wait time for each parts order'
     },
     algorithmOptions: { fcfs: 'FCFS: check-in order', sjf: 'SJF: shortest repair', rr: 'Rotating shifts (RR)', priority: 'Urgency first' },
@@ -117,8 +117,8 @@ const VIEW_TRANSLATIONS = {
     },
     storyView: 'Story View', osView: 'OS View',
     gantt: 'Bay Timeline', cpu: 'Repair Bay', states: 'Work Cycle',
-    ready: 'Service Lane', blocked: 'Parts-Waiting Area', done: 'Pickup Area',
-    grid: 'Job Board', check: 'Work Order / Mechanic Task Card', explain: 'Manager’s Note', log: 'Manager’s Log',
+    ready: 'Waiting Lane', blocked: 'New Parts-Waiting Area', done: 'Pickup-up Cars',
+    grid: 'Job Board', check: 'Work Order / Mechanic Task', explain: 'Manager’s Note', log: 'Manager’s Log',
     burst: 'repair labor', remaining: 'labor remaining', shift: 'work slot', ctx: 'bay handoffs', thread: 'Mechanic task',
     KERNEL: 'MANAGER ASSIGNING WORK', USER: 'MECHANIC WORKING', IDLE: 'BAY AVAILABLE', noProcess: 'no car being repaired',
     NEW: 'Checked In', READY: 'In Waiting Lane', RUNNING: 'Being Repaired',
@@ -129,17 +129,17 @@ const VIEW_TRANSLATIONS = {
     selectProcess: 'Select a job on the board to view its work order and mechanic task card.',
     tableHeaders: {
       pid: 'Car #', state: 'Repair Status', arrival: 'Check-In', burst: 'Repair Labor',
-      remaining: 'Labor Left', priority: 'Urgency', ioBurstCount: 'Parts Orders', ioTitle: 'Parts orders required for this work order', completion: 'Pickup Time',
+      remaining: 'Labor Left', priority: 'Urgency', ioBurstCount: 'New parts Orders', ioTitle: 'Parts orders required for this work order', completion: 'Pickup Time',
       turnaround: 'Check-In to Pickup', waiting: 'Waiting for Service / Parts', response: 'Time to First Repair'
     },
     metrics: {
       time: 'Time', finished: 'Jobs Complete', waiting: 'Avg wait for service / parts',
       turnaround: 'Avg check-in to pickup', response: 'Avg time to first repair',
-      context: 'Bay handoffs', utilization: 'Bay utilization'
+      context: 'Car swap in the bay', utilization: 'Bay utilization'
     },
     inspector: {
       priority: 'service urgency', arrival: 'check-in time', burst: 'Repair labor', remaining: 'labor remaining',
-      ioBurstCount: 'parts order(s)', ioEach: 'supplier wait', parent: 'Related work order', none: 'none',
+      ioBurstCount: 'new parts order(s)', ioEach: 'wait time for new parts', parent: 'Related work order', none: 'none',
       pc: 'Next repair step', thread: 'Mechanic task', privateStack: 'mechanic’s private notes',
       shared: 'Shared shop resources', code: 'repair manual', heap: 'shop tools and resources', files: 'service records'
     },
