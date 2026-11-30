@@ -30,5 +30,5 @@ Open `index.html` in a web browser. The project uses plain HTML, CSS, and JavaSc
 - r - Reset Button
 - x - Story / OS View Button
 - v - Simple / Full View Button
-- + - Increase Speed
-- - - Decrease Speed
+- `+` - Increase Speed
+- `-` - Decrease Speed
