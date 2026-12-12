@@ -8,7 +8,10 @@ Each CPU time unit advances one instruction from a small repeating instruction s
 
 ## How to Run
 
-Open `index.html` in a web browser. The project uses plain HTML, CSS, and JavaScript. No build step or package installation is required.
+1. Download the ZIP file and extract. 
+2. Open `index.html` in a web browser. 
+
+The project uses plain HTML, CSS, and JavaScript. No build step or package installation is required.
 
 ## Project layout
 
