@@ -56,9 +56,7 @@ const VIEW_TRANSLATIONS = {
       pc: 'PC register', thread: 'Thread', privateStack: 'private stack', shared: 'Shared resources',
       sp: 'SP register', registers: 'Registers', flags: 'Flags', code: 'code', heap: 'heap',
       files: 'open files', sharedInstructions: 'shared instruction count', held: 'Locks held',
-      noLocks: 'none', modelNote: 'Toy CPU model: one simulated instruction runs per CPU time unit. PC is an instruction index, not a memory address.',
-      resourceNote: 'Threads in this process share code, heap, and file descriptors; each thread has its own registers and stack. A child starts with independent runtime and heap data.',
-      childNote: 'Create a child by cloning this process’s workload. Its runtime and memory start independently; the timeline resets.'
+      noLocks: 'none'
     },
     explanation: {
       create_process: 'A new process arrived, so the kernel built its PCB and put it in the ready queue.',
@@ -168,10 +166,7 @@ const VIEW_TRANSLATIONS = {
       sp: 'Private stack position', registers: 'Task registers', flags: 'Status flags',
       shared: 'Shared shop resources', code: 'repair manual', heap: 'shop tools and resources',
       files: 'service records', sharedInstructions: 'shared work steps', held: 'Reserved resources',
-      noLocks: 'none',
-      modelNote: 'Toy work model: one simulated instruction runs per labor time unit. The next-step value is an instruction index, not a memory address.',
-      resourceNote: 'Mechanic tasks share the work order’s manual, ledger, and service records; each task has its own registers and private notes. A child work order gets independent progress and ledger data.',
-      childNote: 'Create a child work order by duplicating this job. Its progress and private resources start separately; the timeline resets.'
+      noLocks: 'none'
     },
     explanation: {
       create_process: 'A car checked in, so the service manager opened a work order and placed it in the service lane.',
