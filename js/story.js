@@ -56,9 +56,7 @@ const VIEW_TRANSLATIONS = {
       pc: 'PC register', thread: 'Thread', privateStack: 'private stack', shared: 'Shared resources',
       sp: 'SP register', registers: 'Registers', flags: 'Flags', code: 'code', heap: 'heap',
       files: 'open files', sharedInstructions: 'shared instruction count', held: 'Locks held',
-      noLocks: 'none', modelNote: 'Toy CPU model: one simulated instruction runs per CPU time unit. PC is an instruction index, not a memory address.',
-      resourceNote: 'Threads in this process share code, heap, and file descriptors; each thread has its own registers and stack. A child starts with independent runtime and heap data.',
-      childNote: 'Create a child by cloning this process’s workload. Its runtime and memory start independently; the timeline resets.'
+      noLocks: 'none'
     },
     explanation: {
       create_process: 'A new process arrived, so the kernel built its PCB and put it in the ready queue.',
@@ -96,7 +94,7 @@ const VIEW_TRANSLATIONS = {
     resolveDeadlockButton: 'Release Lock A', createChildButton: 'Create Child Process',
     compare: 'Compare Algorithms', backToSimulation: 'Back to Simulation',
     comparison: {
-      title: 'Performance metrics', note: 'Bars are scaled within each metric; exact values are shown beside them.',
+      title: 'Performance metrics',
       timelines: 'Scheduling timelines', computing: 'Computing…',
       turnaround: 'Avg. turnaround time', waiting: 'Avg. waiting time', response: 'Avg. response time',
       context: 'Context switches', utilization: 'CPU utilization', totalTime: 'Total time'
@@ -168,10 +166,7 @@ const VIEW_TRANSLATIONS = {
       sp: 'Private stack position', registers: 'Task registers', flags: 'Status flags',
       shared: 'Shared shop resources', code: 'repair manual', heap: 'shop tools and resources',
       files: 'service records', sharedInstructions: 'shared work steps', held: 'Reserved resources',
-      noLocks: 'none',
-      modelNote: 'Toy work model: one simulated instruction runs per labor time unit. The next-step value is an instruction index, not a memory address.',
-      resourceNote: 'Mechanic tasks share the work order’s manual, ledger, and service records; each task has its own registers and private notes. A child work order gets independent progress and ledger data.',
-      childNote: 'Create a child work order by duplicating this job. Its progress and private resources start separately; the timeline resets.'
+      noLocks: 'none'
     },
     explanation: {
       create_process: 'A car checked in, so the service manager opened a work order and placed it in the service lane.',
@@ -209,7 +204,7 @@ const VIEW_TRANSLATIONS = {
     resolveDeadlockButton: 'Free a Repair Bay', createChildButton: 'Create Child Work Order',
     compare: 'Compare Dispatch Rules', backToSimulation: 'Back to Simulation',
     comparison: {
-      title: 'Shop Performance', note: 'Bars are scaled per metric; exact values are shown above each bar.',
+      title: 'Shop Performance',
       timelines: 'Repair-Bay Schedules', computing: 'Preparing shop schedules…',
       turnaround: 'Avg. check-in to pickup', waiting: 'Avg. wait for service / parts',
       response: 'Avg. time to first repair', context: 'Bay handoffs',

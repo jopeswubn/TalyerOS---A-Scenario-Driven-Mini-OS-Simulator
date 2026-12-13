@@ -421,7 +421,6 @@ function renderSimulation(followCurrentTime = false) {
   getElement('compareBtn').disabled = simulation.isDeadlockDemo;
   getElement('createChildBtn').disabled = !simulation.processes.some(process => process.pid === selectedProcessId) ||
     simulation.isDeadlockDemo;
-  getElement('createChildBtn').title = translations.inspector.childNote;
   getElement('deadlockNotice').hidden = !simulation.deadlockCycle;
   if (simulation.deadlockCycle) {
     const cycleNames = simulation.deadlockCycle.map(processId => translations.formatProcessName(processId));
@@ -556,8 +555,7 @@ function renderSimulation(followCurrentTime = false) {
   getElement('pcbDetails').innerHTML = selectedProcess
     ? `<b>${translations.formatProcessName(selectedProcess.pid)}</b> · ${translations[selectedProcess.state]} · ${inspectorLabels.priority} ${selectedProcess.priority} · ${inspectorLabels.arrival} ${selectedProcess.arrivalTime}<br>
     ${inspectorLabels.burst} ${selectedProcess.totalCpuTime} (${inspectorLabels.remaining} ${selectedProcess.remainingCpuTime}) · ${inspectorLabels.ioBurstCount} ${selectedProcess.ioBurstCount}${selectedProcess.ioBurstCount ? `, ${inspectorLabels.ioEach} ${selectedProcess.totalIoTime / selectedProcess.ioBurstCount}` : ''}<br>
-    ${inspectorLabels.parent}: ${selectedProcess.parent ? translations.formatProcessName(selectedProcess.parent) : inspectorLabels.none}<br>
-    <small>${inspectorLabels.modelNote}</small><br>
+    ${inspectorLabels.parent}: ${selectedProcess.parent ? translations.formatProcessName(selectedProcess.parent) : inspectorLabels.none}<br><br>
     <b>${inspectorLabels.shared}:</b> ${inspectorLabels.code}: ${selectedProcess.addressSpace.program.instructions.join(' → ')} · ${inspectorLabels.heap}: ${inspectorLabels.sharedInstructions} ${selectedProcess.addressSpace.heap.sharedInstructionCount} · ${inspectorLabels.files}: ${selectedProcess.addressSpace.openFiles.join(', ')}<br>
     ${inspectorLabels.held}: ${selectedProcess.heldResources.length
       ? selectedProcess.heldResources.map(translations.formatResourceName).join(', ')
@@ -570,7 +568,7 @@ function renderSimulation(followCurrentTime = false) {
       return `<b>${inspectorLabels.thread} ${thread.threadId}</b>: ${translations[selectedProcess.state]} · ${inspectorLabels.pc} ${registers.programCounter} · ${inspectorLabels.sp} ${registers.stackPointer}<br>
         ${inspectorLabels.registers}: ${generalRegisters} · ${inspectorLabels.flags}: ${statusFlags}<br>
         ${inspectorLabels.privateStack}: ${stackContents}`;
-    }).join('<br>')}<br><small>${inspectorLabels.resourceNote}</small>`
+    }).join('<br>')}<br>`
     : translations.selectProcess;
   getElement('pcbCard').hidden = !processCardIsOpen;
 
