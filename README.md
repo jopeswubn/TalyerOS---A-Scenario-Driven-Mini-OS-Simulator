@@ -11,6 +11,9 @@ Each CPU time unit advances one instruction from a small repeating instruction s
 1. Download the ZIP file and extract. 
 2. Open `index.html` in a web browser. 
 
+OR
+
+1. Click this link: https://jopeswubn.github.io/TalyerOS---A-Scenario-Driven-Mini-OS-Simulator/
 The project uses plain HTML, CSS, and JavaScript. No build step or package installation is required.
 
 ## Project layout
