@@ -695,7 +695,6 @@ getElement('compareBtn').onclick = async () => {
 
   comparisonContainer.innerHTML = `<section class="comparisonMetrics">
     <h3>Performance metrics</h3>
-    <p>Bars are scaled within each metric; exact values are shown beside them.</p>
     <div class="comparisonMetricGrid">${metrics.map(metric => {
     const values = algorithmResults.map(metric.value);
     const bestValue = metric.higherIsBetter ? Math.max(...values) : Math.min(...values);
